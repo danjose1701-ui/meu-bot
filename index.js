@@ -8,23 +8,22 @@ const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
 
 let qrAtual = '';
-let statusTexto = '⏳ Iniciando o bot... Atualize a página (F5) em 5 segundos.';
+let statusTexto = '⏳ Iniciando... Atualize a página em 5s.';
 
 http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (req.url === '/reset') {
         fs.rmSync('./sessao', { recursive: true, force: true });
         qrAtual = '';
-        statusTexto = '🔄 Sessão apagada! Gerando novo QR Code...';
-        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Redirecionando para o novo QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
+        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Gerando novo QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
         setTimeout(() => process.exit(0), 500);
         return;
     }
     if (qrAtual) {
         const imgUrl = 'https://qrserver.com' + encodeURIComponent(qrAtual);
-        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${imgUrl}" style="border:12px solid #fff;border-radius:12px"/><p>Atualize a página (F5) se o código expirar.</p></body>`);
+        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${imgUrl}" style="border:12px solid #fff;border-radius:12px"/><p>Atualize (F5) se expirar.</p></body>`);
     } else {
-        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:30px"><a href="/reset" style="color:#ff5555">Clique aqui para gerar um novo QR Code</a></p></body>`);
+        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:30px"><a href="/reset" style="color:#ff5555">Gerar novo QR Code</a></p></body>`);
     }
 }).listen(process.env.PORT || 10000);
 
@@ -57,19 +56,19 @@ async function iniciar() {
         if (qr) {
             qrAtual = qr;
             statusTexto = '📲 QR Code aguardando leitura...';
-            console.log('📲 Novo QR Code gerado!');
+            console.log('📲 Novo QR Code pronto na página web!');
         }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            statusTexto = `⚠️ Desconectado (código ${code || 'rede'}). Reconectando...`;
+            statusTexto = `⚠️ Desconectado (${code || 'rede'}). Reconectando...`;
             if (code === DisconnectReason.loggedOut) {
                 fs.rmSync('./sessao', { recursive: true, force: true });
             }
             setTimeout(() => iniciar(), 3000);
         } else if (connection === 'open') {
             qrAtual = '';
-            statusTexto = '✅ Bot Online e Conectado no WhatsApp!';
-            console.log('✅ Bot do Utilizador online e pronto!');
+            statusTexto = '✅ Bot Online e Conectado!';
+            console.log('✅ Bot conectado com sucesso!');
         }
     });
 
@@ -81,7 +80,6 @@ async function iniciar() {
                 const userJid = typeof p === 'string' ? p : (p.id || p.jid || p.phoneNumber || '');
                 if (!userJid) continue;
                 const num = userJid.split('@').at(0).split(':').at(0);
-
                 if (action === 'remove' && cfg.trancarcall && (!author || author === userJid)) {
                     try {
                         await sock.groupParticipantsUpdate(id, [userJid], 'add');
@@ -89,7 +87,6 @@ async function iniciar() {
                         continue;
                     } catch {}
                 }
-
                 const foto = await obterFotoUser(sock, userJid);
                 if (action === 'add' && cfg.bemvindo) {
                     await sock.sendMessage(id, { image: foto, caption: cfg.textoBemVindo.replace(/@user/gi, '@' + num), mentions: [userJid] });
@@ -126,9 +123,10 @@ async function iniciar() {
     sock.ev.on('messages.upsert', async (upsert) => {
         for (const msg of (upsert.messages || [])) {
             if (!msg || !msg.message) continue;
+            console.log('📩 Mensagem recebida de:', msg.key.remoteJid);
             await responderComando(sock, msg);
         }
     });
-} 
+}
 
 iniciar();
