@@ -1,11 +1,23 @@
-require("http").createServer((req, res) => res.end("Bot Online!")).listen(process.env.PORT || 3000);
+const fs = require('fs');
+const http = require('http');
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 const pino = require('pino');
-const qrcode = require('qrcode-terminal');
 const { responderComando, getCfg } = require('./comandos');
 const { gerarImagemMenu } = require('./config');
 const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
+
+let qrAtual = '';
+
+http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (qrAtual) {
+        const imgUrl = 'https://qrserver.com' + encodeURIComponent(qrAtual);
+        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${imgUrl}" style="border:12px solid #fff;border-radius:12px"/><p>Atualize a página (F5) se o código expirar.</p></body>`);
+    } else {
+        res.end('<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>✅ Bot Online e Conectado!</h1></body>');
+    }
+}).listen(process.env.PORT || 10000);
 
 async function obterFotoUser(sock, jid) {
     try {
@@ -23,6 +35,7 @@ async function iniciar() {
         version,
         logger: pino({ level: 'silent' }),
         auth: state,
+        browser: ['Ubuntu', 'Chrome', '20.0.04'],
         printQRInTerminal: false,
         syncFullHistory: false,
         markOnlineOnConnect: true
@@ -33,13 +46,18 @@ async function iniciar() {
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
-            console.log('\n📲 Escaneie o QR Code no WhatsApp:\n');
-            qrcode.generate(qr, { small: true });
+            qrAtual = qr;
+            console.log('📲 Novo QR Code gerado! Abra o link do Render para escanear.');
         }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            if (code !== DisconnectReason.loggedOut) iniciar();
+            console.log('⚠️ Conexão fechada. Código:', code);
+            if (code === DisconnectReason.loggedOut) {
+                fs.rmSync('./sessao', { recursive: true, force: true });
+            }
+            setTimeout(() => iniciar(), 3000);
         } else if (connection === 'open') {
+            qrAtual = '';
             console.log('✅ Bot do Utilizador online e pronto!');
         }
     });
@@ -87,7 +105,7 @@ async function iniciar() {
                         qz.resolvida = true;
                         db.placar[voter] = (db.placar[voter] || 0) + 10;
                         salvarDB();
-                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} clicou e ganhou *+10 pontos*!\n✅ *Resposta certa:* ${qz.opcaoCerta}`, mentions: [voter] });
+                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} clicou e ganhou *+10 pontos*!\n✅ *Certa:* ${qz.opcaoCerta}`, mentions: [voter] });
                     }
                 }
             }
@@ -97,11 +115,9 @@ async function iniciar() {
     sock.ev.on('messages.upsert', async (upsert) => {
         for (const msg of (upsert.messages || [])) {
             if (!msg || !msg.message) continue;
-            console.log('MSG:', msg.key.remoteJid);
             await responderComando(sock, msg);
         }
     });
 }
 
 iniciar();
-
