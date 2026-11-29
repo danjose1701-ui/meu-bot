@@ -8,14 +8,23 @@ const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
 
 let qrAtual = '';
+let statusTexto = '⏳ Iniciando o bot... Atualize a página (F5) em 5 segundos.';
 
 http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.url === '/reset') {
+        fs.rmSync('./sessao', { recursive: true, force: true });
+        qrAtual = '';
+        statusTexto = '🔄 Sessão apagada! Gerando novo QR Code...';
+        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Redirecionando para o novo QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
+        setTimeout(() => process.exit(0), 500);
+        return;
+    }
     if (qrAtual) {
         const imgUrl = 'https://qrserver.com' + encodeURIComponent(qrAtual);
         res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${imgUrl}" style="border:12px solid #fff;border-radius:12px"/><p>Atualize a página (F5) se o código expirar.</p></body>`);
     } else {
-        res.end('<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>✅ Bot Online e Conectado!</h1></body>');
+        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:30px"><a href="/reset" style="color:#ff5555">Clique aqui para gerar um novo QR Code</a></p></body>`);
     }
 }).listen(process.env.PORT || 10000);
 
@@ -47,17 +56,19 @@ async function iniciar() {
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
             qrAtual = qr;
-            console.log('📲 Novo QR Code gerado! Abra o link do Render para escanear.');
+            statusTexto = '📲 QR Code aguardando leitura...';
+            console.log('📲 Novo QR Code gerado!');
         }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            console.log('⚠️ Conexão fechada. Código:', code);
+            statusTexto = `⚠️ Desconectado (código ${code || 'rede'}). Reconectando...`;
             if (code === DisconnectReason.loggedOut) {
                 fs.rmSync('./sessao', { recursive: true, force: true });
             }
             setTimeout(() => iniciar(), 3000);
         } else if (connection === 'open') {
             qrAtual = '';
+            statusTexto = '✅ Bot Online e Conectado no WhatsApp!';
             console.log('✅ Bot do Utilizador online e pronto!');
         }
     });
