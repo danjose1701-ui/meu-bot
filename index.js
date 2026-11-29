@@ -97,6 +97,7 @@ async function iniciar() {
     sock.ev.on('messages.upsert', async (upsert) => {
         for (const msg of (upsert.messages || [])) {
             if (!msg || !msg.message) continue;
+            console.log('MSG:', msg.key.remoteJid);
             await responderComando(sock, msg);
         }
     });
