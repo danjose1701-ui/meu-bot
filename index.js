@@ -129,6 +129,6 @@ async function iniciar() {
             await responderComando(sock, msg);
         }
     });
-}
+} 
 
 iniciar();
