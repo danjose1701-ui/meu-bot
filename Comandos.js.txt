@@ -1,0 +1,232 @@
+const fs = require('fs');
+const path = require('path');
+
+// ==========================================
+// 🗄️ BANCO DE DADOS LOCAL (JSON)
+// ==========================================
+const dbPath = path.join(__dirname, 'grupo_config.json');
+if (!fs.existsSync(dbPath)) fs.writeFileSync(dbPath, JSON.stringify({}));
+
+const getGroupConfig = (groupId) => {
+    const db = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));
+    return db[groupId] || { antilink: false, bemvindo: false };
+};
+
+const setGroupConfig = (groupId, key, value) => {
+    const db = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));
+    if (!db[groupId]) db[groupId] = { antilink: false, bemvindo: false };
+    db[groupId][key] = value;
+    fs.writeFileSync(dbPath, JSON.stringify(db, null, 2));
+};
+
+// ==========================================
+// 🤖 GERENCIADOR PRINCIPAL DE COMANDOS
+// ==========================================
+async function handleCommands({
+    sock,          // Instância da conexão (Baileys)
+    msg,           // Objeto da mensagem recebida
+    command,       // Comando sem prefixo (ex: 'ban')
+    args,          // Array de argumentos (ex: ['on'])
+    text,          // Texto completo após o comando
+    from,          // ID do chat/grupo
+    sender,        // ID de quem enviou
+    isGroup,       // Boolean: se é grupo
+    isAdmin,       // Boolean: se o remetente é admin
+    isBotAdmin,    // Boolean: se o bot é admin
+    isOwner,       // Boolean: se o remetente é dono do bot
+    quoted,        // Mensagem marcada/respondida
+    mentionedJid   // Array de usuários marcados
+}) {
+    const reply = (texto) => sock.sendMessage(from, { text: texto }, { quoted: msg });
+    const target = mentionedJid?.[0] || quoted?.sender || (args[0] ? args[0].replace(/[^0-9]/g, '') + '@s.whatsapp.net' : null);
+
+    switch (command) {
+
+        // ==========================================
+        // 📋 TODOS OS MENUS
+        // ==========================================
+        case 'menu':
+        case 'help': {
+            const txt = `
+╭━━〔 🤖 *BOT GERENCIADOR* 〕━━╮
+┃
+┃ 📌 *CATEGORIAS:*
+┃ • /menugp (Administração)
+┃ • /menuia (Inteligência Artificial)
+┃ • /menujogos (Diversão & Games)
+┃ • /menuplay (Mídia & Downloads)
+┃ • /menuoutros (Utilitários)
+┃
+┃ ⚙️ *ATALHOS:*
+┃ • /ping | /perfil | /dono
+╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+            await reply(txt);
+            break;
+        }
+
+        case 'menugp':
+        case 'menuadm': {
+            const txt = `
+╭━━〔 🛡️ *MENU DE ADMIN* 〕━━╮
+┃ • /ban @user - Remove membro
+┃ • /add 2449xxxx - Adiciona membro
+┃ • /promover @user - Dá admin
+┃ • /rebaixar @user - Tira admin
+┃ • /grupo abrir | fechar
+┃ • /antilink on | off
+┃ • /bemvindo on | off
+┃ • /marcar texto - Marca todos
+┃ • /apagar (marque a msg)
+┃ • /linkgp - Link do grupo
+┃ • /resetlink - Novo link do grupo
+┃ • /infogp - Dados do grupo
+╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+            await reply(txt);
+            break;
+        }
+
+        case 'menuia': {
+            const txt = `
+╭━━〔 🧠 *MENU DE IA* 〕━━╮
+┃ • /ia pergunta - Chat com IA
+┃ • /imgia descrição - Cria imagem
+┃ • /resumir texto - Resume textos
+╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+            await reply(txt);
+            break;
+        }
+
+        case 'menujogos': {
+            const txt = `
+╭━━〔 🎮 *MENU DE JOGOS* 〕━━╮
+┃ • /ppt pedra|papel|tesoura
+┃ • /dado - Rola um dado (1-6)
+┃ • /moeda - Cara ou coroa
+┃ • /chance pergunta - % de chance
+┃ • /ship @u1 @u2 - Calcula amor
+┃ • /rankgay - Brincadeira no grupo
+╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+            await reply(txt);
+            break;
+        }
+
+        case 'menuplay': {
+            const txt = `
+╭━━〔 🎵 *MENU DE MÍDIA* 〕━━╮
+┃ • /play música - Baixa áudio
+┃ • /playvideo vídeo - Baixa vídeo
+┃ • /s (marque foto/vídeo) - Figurinha
+┃ • /toimg (marque fig) - Vira foto
+╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+            await reply(txt);
+            break;
+        }
+
+        case 'menuoutros': {
+            const txt = `
+╭━━〔 ⚙️ *MENU UTILITÁRIOS* 〕━━╮
+┃ • /ping - Velocidade do bot
+┃ • /perfil - Seus dados
+┃ • /calc conta - Calculadora
+┃ • /cep 00000000 - Busca CEP
+┃ • /dono - Contato do criador
+╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+            await reply(txt);
+            break;
+        }
+
+        // ==========================================
+        // 🛡️ COMANDOS DE ADMINISTRAÇÃO
+        // ==========================================
+        case 'ban':
+        case 'kick': {
+            if (!isGroup) return reply('❌ Apenas em grupos.');
+            if (!isAdmin && !isOwner) return reply('❌ Apenas administradores.');
+            if (!isBotAdmin) return reply('❌ Preciso ser administrador.');
+            if (!target) return reply('⚠️ Marque ou responda alguém.');
+
+            await sock.groupParticipantsUpdate(from, [target], 'remove');
+            await reply('✅ Membro removido.');
+            break;
+        }
+
+        case 'add': {
+            if (!isGroup) return reply('❌ Apenas em grupos.');
+            if (!isAdmin && !isOwner) return reply('❌ Apenas administradores.');
+            if (!isBotAdmin) return reply('❌ Preciso ser administrador.');
+            if (!args[0]) return reply('⚠️ Digite o número com DDI. Ex: /add 244900000000');
+
+            const num = args[0].replace(/[^0-9]/g, '') + '@s.whatsapp.net';
+            await sock.groupParticipantsUpdate(from, [num], 'add');
+            await reply('✅ Solicitação de entrada enviada.');
+            break;
+        }
+
+        case 'promover':
+        case 'daradm': {
+            if (!isGroup || (!isAdmin && !isOwner) || !isBotAdmin) return reply('❌ Sem permissão.');
+            if (!target) return reply('⚠️ Marque o usuário.');
+
+            await sock.groupParticipantsUpdate(from, [target], 'promote');
+            await reply('👑 Promovido a administrador!');
+            break;
+        }
+
+        case 'rebaixar':
+        case 'tiraradm': {
+            if (!isGroup || (!isAdmin && !isOwner) || !isBotAdmin) return reply('❌ Sem permissão.');
+            if (!target) return reply('⚠️ Marque o usuário.');
+
+            await sock.groupParticipantsUpdate(from, [target], 'demote');
+            await reply('📉 Rebaixado a membro comum.');
+            break;
+        }
+
+        case 'grupo': {
+            if (!isGroup || (!isAdmin && !isOwner) || !isBotAdmin) return reply('❌ Sem permissão.');
+            if (args[0] === 'fechar') {
+                await sock.groupSettingUpdate(from, 'announcement');
+                await reply('🔒 Grupo fechado! Apenas admins falam.');
+            } else if (args[0] === 'abrir') {
+                await sock.groupSettingUpdate(from, 'not_announcement');
+                await reply('🔓 Grupo aberto! Todos podem falar.');
+            } else {
+                await reply('⚠️ Use: */grupo abrir* ou */grupo fechar*');
+            }
+            break;
+        }
+
+        case 'antilink': {
+            if (!isGroup || (!isAdmin && !isOwner)) return reply('❌ Apenas admins.');
+            if (args[0] === 'on') {
+                setGroupConfig(from, 'antilink', true);
+                await reply('🛡️ *Anti-link ATIVADO!*');
+            } else if (args[0] === 'off') {
+                setGroupConfig(from, 'antilink', false);
+                await reply('⚠️ *Anti-link DESATIVADO!*');
+            } else {
+                await reply('Use: */antilink on* ou */antilink off*');
+            }
+            break;
+        }
+
+        case 'bemvindo': {
+            if (!isGroup || (!isAdmin && !isOwner)) return reply('❌ Apenas admins.');
+            if (args[0] === 'on') {
+                setGroupConfig(from, 'bemvindo', true);
+                await reply('👋 *Boas-vindas ATIVADO!*');
+            } else if (args[0] === 'off') {
+                setGroupConfig(from, 'bemvindo', false);
+                await reply('⚠️ *Boas-vindas DESATIVADO!*');
+            } else {
+                await reply('Use: */bemvindo on* ou */bemvindo off*');
+            }
+            break;
+        }
+
+        case 'marcar':
+        case 'hidetag': {
+            if (!isGroup || (!isAdmin && !isOwner)) return reply('❌ Apenas admins.');
+            const meta = await sock.groupMetadata(from);
+            const membros = meta.participants.map(p => p.id);
+            await sock.sendMessage(from, { text:

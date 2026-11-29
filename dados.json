@@ -1,0 +1,144 @@
+{
+  "prefixo": "!",
+  "nomeBot": "BOT DO UTILIZADOR 🤖",
+  "privacidade": false,
+  "anticall": true,
+  "donosLids": [
+    "244932807987",
+    "244962308686",
+    "281033266184337"
+  ],
+  "bloqueados": [
+    "43062113902830"
+  ],
+  "gruposDesativados": [
+    "120363430138170869@g.us"
+  ],
+  "silenciados": [
+    "120363411826248285@g.us:281033266184337"
+  ],
+  "placar": {
+    "244962308686@s.whatsapp.net": 20
+  },
+  "saldos": {
+    "244962308686": 431
+  },
+  "diarios": {},
+  "casamentos": {},
+  "contagemMsgs": {
+    "120363410931095011@g.us": {
+      "140373087273089": 46,
+      "95228803465286": 16,
+      "175286725382277": 51,
+      "227294752809131": 2,
+      "99549003681800": 10,
+      "225035616833610": 16,
+      "16119800828156": 8,
+      "82541369405526": 1,
+      "87643740196932": 2,
+      "197633758998614": 1,
+      "120363410931095011": 1,
+      "129442512912598": 2,
+      "279963936776199": 1,
+      "52090135117942": 1
+    },
+    "120363411826248285@g.us": {
+      "244962308686": 175,
+      "281033266184337": 18
+    },
+    "120363431080333059@g.us": {
+      "244962308686": 3
+    },
+    "120363430138170869@g.us": {
+      "281033266184337": 6,
+      "116944158064800": 3,
+      "45956485648508": 5,
+      "96547324854394": 2,
+      "70000115200026": 2,
+      "182365133496327": 1,
+      "244962308686": 5,
+      "133084628398137": 1,
+      "84298145206344": 2
+    },
+    "120363430565380656@g.us": {
+      "104608961716287": 8,
+      "86205093908700": 9,
+      "142658009841853": 5,
+      "51918235787444": 1,
+      "152085295280214": 2,
+      "16819914039513": 3,
+      "144994572705960": 3,
+      "107619817644145": 1,
+      "91521944698991": 2,
+      "66705875316931": 2,
+      "171855180755071": 3,
+      "244693698928797": 1,
+      "71061106368514": 1,
+      "45956485648508": 1
+    },
+    "120363409355265314@g.us": {
+      "256302878036207": 9,
+      "257166132912248": 3,
+      "27067521486931": 1,
+      "3689897033930": 2,
+      "226027318067252": 3,
+      "42413322141750": 4,
+      "10197007351924": 1,
+      "262096906412197": 1
+    }
+  },
+  "grupos": {
+    "120363410931095011@g.us": {
+      "antilink": false,
+      "bemvindo": true,
+      "antipalavrao": false,
+      "anti18": false,
+      "antiflood": false,
+      "antisticker": false,
+      "trancarcall": false,
+      "textoBemVindo": "👋 *BEM-VINDO(A)!*\nOlá @user, seja muito bem-vindo(a) ao grupo!",
+      "textoDespedida": "🚪 *DESPEDIDA!*\n@user saiu ou foi removido do grupo. Até breve!",
+      "textoPromover": "👑 *NOVO ADMINISTRADOR!*\nParabéns @user, agora você é um administrador!",
+      "textoRebaixar": "📉 *REBAIXADO!*\n@user deixou de ser administrador."
+    },
+    "120363411826248285@g.us": {
+      "antilink": true,
+      "bemvindo": true,
+      "antipalavrao": false,
+      "anti18": false,
+      "antiflood": false,
+      "antisticker": false,
+      "trancarcall": true,
+      "textoBemVindo": "👋 *BEM-VINDO(A)!*\nOlá @user, seja muito bem-vindo(a) ao grupo!",
+      "textoDespedida": "🚪 *DESPEDIDA!*\n@user saiu ou foi removido do grupo. Até breve!",
+      "textoPromover": "👑 *NOVO ADMINISTRADOR!*\nParabéns @user, agora você é um administrador!",
+      "textoRebaixar": "📉 *REBAIXADO!*\n@user deixou de ser administrador."
+    },
+    "120363430565380656@g.us": {
+      "antilink": false,
+      "bemvindo": true,
+      "antipalavrao": false,
+      "anti18": false,
+      "antiflood": false,
+      "antisticker": false,
+      "trancarcall": false,
+      "textoBemVindo": "👋 *BEM-VINDO(A)!*\nOlá @user, seja muito bem-vindo(a) ao grupo!",
+      "textoDespedida": "🚪 *DESPEDIDA!*\n@user saiu ou foi removido do grupo. Até breve!",
+      "textoPromover": "👑 *NOVO ADMINISTRADOR!*\nParabéns @user, agora você é um administrador!",
+      "textoRebaixar": "📉 *REBAIXADO!*\n@user deixou de ser administrador."
+    },
+    "120363409355265314@g.us": {
+      "antilink": false,
+      "bemvindo": true,
+      "antipalavrao": false,
+      "anti18": false,
+      "antiflood": false,
+      "antisticker": false,
+      "trancarcall": false,
+      "textoBemVindo": "👋 *BEM-VINDO(A)!*\nOlá @user, seja muito bem-vindo(a) ao grupo!",
+      "textoDespedida": "🚪 *DESPEDIDA!*\n@user saiu ou foi removido do grupo. Até breve!",
+      "textoPromover": "👑 *NOVO ADMINISTRADOR!*\nParabéns @user, agora você é um administrador!",
+      "textoRebaixar": "📉 *REBAIXADO!*\n@user deixou de ser administrador."
+    }
+  }
+}
