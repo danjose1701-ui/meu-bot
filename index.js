@@ -1,9 +1,10 @@
 const fs = require('fs');
+const zlib = require('zlib');
 const http = require('http');
 const QRCode = require('qrcode');
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
-const { responderComando, getCfg } = require('./comandos');
+const { responderComando, getCfg, checarAutoPv } = require('./comandos');
 const { gerarImagemMenu } = require('./config');
 const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
@@ -26,10 +27,11 @@ async function redisCmd(args) {
 
 async function restaurarSessaoUpstash() {
     if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
-    const raw = await redisCmd(['GET', 'whatsapp_sessao_b64']);
+    const raw = await redisCmd(['GET', 'whatsapp_sessao_gz']);
     if (!raw) return;
     try {
-        const arquivos = JSON.parse(raw);
+        const jsonStr = zlib.gunzipSync(Buffer.from(raw, 'base64')).toString('utf8');
+        const arquivos = JSON.parse(jsonStr);
         fs.mkdirSync('./sessao', { recursive: true });
         for (const [nome, b64] of Object.entries(arquivos)) {
             fs.writeFileSync('./sessao/' + nome, Buffer.from(b64, 'base64'));
@@ -51,30 +53,31 @@ function agendarBackupUpstash() {
                     arquivos[nome] = fs.readFileSync('./sessao/' + nome).toString('base64');
                 }
             }
-            await redisCmd(['SET', 'whatsapp_sessao_b64', JSON.stringify(arquivos)]);
+            const gz = zlib.gzipSync(JSON.stringify(arquivos)).toString('base64');
+            await redisCmd(['SET', 'whatsapp_sessao_gz', gz]);
         } catch {}
     }, 5000);
 }
 
 let qrDataUrl = '';
-let statusTexto = '⏳ Iniciando servidor... Aguarde 4 segundos.';
+let statusTexto = '⏳ Iniciando servidor blindado... Aguarde 4s.';
 
 http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (req.url === '/reset') {
         fs.rmSync('./sessao', { recursive: true, force: true });
-        await redisCmd(['DEL', 'whatsapp_sessao_b64']);
+        await redisCmd(['DEL', 'whatsapp_sessao_gz']);
         qrDataUrl = '';
-        statusTexto = '🔄 Sessão limpa na nuvem! Gerando QR Code...';
-        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Gerando novo QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
+        statusTexto = '🔄 Sessão limpa! Gerando novo QR Code...';
+        res.end('<body style="background:#0b0f19;color:#00f2fe;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Gerando QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
         setTimeout(() => process.exit(0), 500);
         return;
     }
     if (qrDataUrl) {
-        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${qrDataUrl}" style="width:280px;height:280px;border:12px solid #fff;border-radius:12px;margin:20px auto"/><p>A página atualiza sozinha a cada 15s.</p><script>setTimeout(()=>location.reload(),15000);</script></body>`);
+        res.end(`<body style="background:#0b0f19;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>⚡ Escaneie o QR Code no WhatsApp</h2><img src="${qrDataUrl}" style="width:280px;height:280px;border:12px solid #00f2fe;border-radius:16px;margin:20px auto"/><p>Atualiza automaticamente a cada 15s.</p><script>setTimeout(()=>location.reload(),15000);</script></body>`);
     } else {
         const autoRefresh = statusTexto.includes('✅') ? '' : '<script>setTimeout(()=>location.reload(),4000)</script>';
-        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="color:#aaa">☁️ Cofre Upstash Redis: ${UPSTASH_URL ? 'Ativo' : 'Não configurado'}</p><p style="margin-top:25px"><a href="/reset" style="color:#ff5555">Forçar novo QR Code</a></p>${autoRefresh}</body>`);
+        res.end(`<body style="background:#0b0f19;color:#00ff88;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="color:#8892b0">☁️ Cofre Upstash GZIP: ${UPSTASH_URL ? 'Ativo & Blindado' : 'Não configurado'}</p><p style="margin-top:25px"><a href="/reset" style="color:#ff5555">Forçar novo QR Code</a></p>${autoRefresh}</body>`);
     }
 }).listen(process.env.PORT || 10000);
 
@@ -93,14 +96,15 @@ async function iniciar() {
     const sock = makeWASocket({
         logger: pino({ level: 'silent' }),
         auth: state,
-        browser: Browsers.macOS('Desktop'),
+        browser: Browsers.ubuntu('Chrome'),
         printQRInTerminal: false,
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
+        getMessage: async () => undefined,
         maxMsgRetryCount: 2,
         connectTimeoutMs: 60000,
         defaultQueryTimeoutMs: 0,
-        keepAliveIntervalMs: 25000,
+        keepAliveIntervalMs: 20000,
         markOnlineOnConnect: true
     });
 
@@ -114,22 +118,38 @@ async function iniciar() {
         if (qr) {
             qrDataUrl = await QRCode.toDataURL(qr);
             statusTexto = '📲 QR Code aguardando leitura...';
-            console.log('📲 Novo QR Code gerado!');
         }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            statusTexto = `⚠️ Desconectado (${code || 'rede'}). Reconectando...`;
+            statusTexto = `⚠️ Reconectando (${code || 'rede'})...`;
             if (code === DisconnectReason.loggedOut) {
                 fs.rmSync('./sessao', { recursive: true, force: true });
-                await redisCmd(['DEL', 'whatsapp_sessao_b64']);
+                await redisCmd(['DEL', 'whatsapp_sessao_gz']);
             }
             setTimeout(() => iniciar(), 3000);
         } else if (connection === 'open') {
             qrDataUrl = '';
-            statusTexto = '✅ Bot Online e Blindado na Nuvem!';
+            statusTexto = '✅ Bot Online e Blindado 24/7!';
             agendarBackupUpstash();
-            console.log('✅ Bot conectado e salvo no Upstash Redis!');
+            console.log('✅ Bot conectado e blindado no Upstash!');
         }
+    });
+
+    // Monitoramento de chamada para !trancarcall on
+    sock.ev.on('call', async (calls) => {
+        try {
+            for (const c of (calls || [])) {
+                if (c.isGroup && c.chatId && getCfg(c.chatId).trancarcall) {
+                    const num = (c.from || '').split('@').at(0).split(':').at(0);
+                    if (c.status === 'terminate' || c.status === 'reject' || c.status === 'timeout') {
+                        await sock.sendMessage(c.chatId, {
+                            text: `🔐 *CHAMADA TRANCADA ATIVA!*\n⚠️ @${num} saiu/recusou a chamada do grupo! *Só é permitido entrar, ninguém sai!* Retorne imediatamente.`,
+                            mentions: [c.from]
+                        }).catch(() => {});
+                    }
+                }
+            }
+        } catch {}
     });
 
     sock.ev.on('group-participants.update', async (ev) => {
@@ -143,9 +163,14 @@ async function iniciar() {
                 if (action === 'remove' && cfg.trancarcall && (!author || author === userJid)) {
                     try {
                         await sock.groupParticipantsUpdate(id, [userJid], 'add');
-                        await sock.sendMessage(id, { text: `🔐 *NINGUÉM SAI!* @${num} foi puxado de volta!`, mentions: [userJid] });
+                        await sock.sendMessage(id, { text: `🔐 *CHAMADA/SALA TRANCADA!* @${num} tentou sair e foi puxado de volta! *Só entra, ninguém sai!*`, mentions: [userJid] });
                         continue;
-                    } catch {}
+                    } catch {
+                        try {
+                            const code = await sock.groupInviteCode(id);
+                            await sock.sendMessage(userJid, { text: `🔐 *CHAMADA TRANCADA!* Você saiu do grupo enquanto a sala estava trancada. Retorne agora:\nhttps://whatsapp.com{code}` });
+                        } catch {}
+                    }
                 }
                 const foto = await obterFotoUser(sock, userJid);
                 if (action === 'add' && cfg.bemvindo) {
@@ -158,7 +183,7 @@ async function iniciar() {
                     await sock.sendMessage(id, { image: foto, caption: cfg.textoRebaixar.replace(/@user/gi, '@' + num), mentions: [userJid] });
                 }
             }
-        } catch (e) { console.error(e.message); }
+        } catch {}
     });
 
     sock.ev.on('messages.update', async (updates) => {
@@ -171,9 +196,9 @@ async function iniciar() {
                     const votos = pu.vote?.selectedOptions || [];
                     if (voter && votos.length) {
                         qz.resolvida = true;
-                        db.placar[voter] = (db.placar[voter] || 0) + 10;
+                        db.placar[voter] = (db.placar[voter] || 0) + 20;
                         salvarDB();
-                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} clicou e ganhou *+10 pontos*!\n✅ *Certa:* ${qz.opcaoCerta}`, mentions: [voter] });
+                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} ganhou *+20 pontos*!\n✅ *Certa:* ${qz.opcaoCerta}`, mentions: [voter] });
                     }
                 }
             }
@@ -181,11 +206,3 @@ async function iniciar() {
     });
 
     sock.ev.on('messages.upsert', async (upsert) => {
-        for (const msg of (upsert.messages || [])) {
-            if (!msg || !msg.message) continue;
-            await responderComando(sock, msg);
-        }
-    });
-}
-
-iniciar();
