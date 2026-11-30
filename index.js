@@ -8,8 +8,8 @@ const { gerarImagemMenu } = require('./config');
 const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
 
-const UPSTASH_URL = process.env.UPSTASH_URL;
-const UPSTASH_TOKEN = process.env.UPSTASH_TOKEN;
+const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 
 async function redisCmd(args) {
     if (!UPSTASH_URL || !UPSTASH_TOKEN) return null;
