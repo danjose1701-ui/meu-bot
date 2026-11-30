@@ -9,15 +9,13 @@ const { gerenciarDiversao } = require('./diversao');
 const { gerenciarSuperCmds, checarAfk } = require('./supercmds');
 
 const donosLids = new Set();
-const timersAutoPv = new Map();
-const historicoAutoPv = new Map();
-
 const limparId = (jid) => (jid || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 function getCfg(from) {
     if (!db.grupos) db.grupos = {};
     if (!db.grupos[from]) {
         db.grupos[from] = {
+            ativo: false,
             antilink: false, antipalavrao: false, anti18: false,
             antiflood: false, antisticker: false, bemvindo: false,
             trancarcall: false, privacidadeOn: false,
@@ -33,39 +31,11 @@ function getCfg(from) {
 function obterEmojiReacao(cmd) {
     if (cmd.startsWith('menu') || cmd === 'help') return '⚡';
     if (['ban', 'add', 'promover', 'rebaixar', 'warn', 'apagar', 'abrir', 'fechar', 'mutar', 'trancarcall'].includes(cmd) || cmd.startsWith('anti')) return '🛡️';
-    if (['quiz', 'matematica', 'charada', 'adivinha', 'resposta', 'parar', 'rank', 'matamata', 'velha', 'batalha', 'ppt', 'dado', 'moeda'].includes(cmd)) return '🎮';
-    if (['s', 'sticker', 'toimg', 'ia', 'meta', 'tts', 'wiki', 'traduzir', 'clima', 'calcular', 'qr', 'encurtar'].includes(cmd)) return '🤖';
+    if (['quiz', 'matematica', 'charada', 'adivinha', 'resposta', 'parar', 'rank', 'velha', 'jogar', 'batalha', 'ppt', 'dado', 'moeda'].includes(cmd)) return '🎮';
+    if (['s', 'sticker', 'toimg', 'ia', 'meta', 'tts', 'wiki', 'traduzir', 'clima', 'calcular', 'qr', 'encurtar', 'converter'].includes(cmd)) return '🤖';
     if (['saldo', 'diario', 'trabalhar', 'pix', 'apostar'].includes(cmd)) return '💰';
-    if (['privacidade', 'autopv', 'setautopv', 'listagrupos', 'ativargp', 'desativargp', 'bcgeral', 'silenciar', 'bloquear'].includes(cmd)) return '👑';
+    if (['ligabot', 'desligabot', 'privacidade', 'listagrupos', 'ativargp', 'desativargp', 'bcgeral', 'silenciar', 'bloquear'].includes(cmd)) return '👑';
     return '✨';
-}
-
-async function checarAutoPv(sock, msg) {
-    const from = msg.key.remoteJid || '';
-    if (!from || from.endsWith('@g.us') || from === 'status@broadcast') return;
-    if (!db.autoPvAtivo) return;
-
-    if (msg.key.fromMe) {
-        if (timersAutoPv.has(from)) {
-            clearTimeout(timersAutoPv.get(from));
-            timersAutoPv.delete(from);
-        }
-        return;
-    }
-
-    const agora = Date.now();
-    const ultimo = historicoAutoPv.get(from) || 0;
-    if (agora - ultimo < 30 * 60 * 1000) return;
-
-    if (timersAutoPv.has(from)) clearTimeout(timersAutoPv.get(from));
-    const timer = setTimeout(async () => {
-        timersAutoPv.delete(from);
-        historicoAutoPv.set(from, Date.now());
-        const textoPv = db.textoAutoPv || '🤖 *ASSISTENTE AUTOMÁTICO DO HOSPEDEIRO*\n\nOlá! O proprietário não está disponível no momento para responder no privado. Assim que ficar online, ele retornará sua mensagem!';
-        await sock.sendMessage(from, { text: textoPv }, { quoted: msg }).catch(() => {});
-    }, 15000);
-
-    timersAutoPv.set(from, timer);
 }
 
 async function responderComando(sock, msg) {
@@ -80,6 +50,7 @@ async function responderComando(sock, msg) {
             m.extendedTextMessage?.text ||
             m.imageMessage?.caption ||
             m.videoMessage?.caption ||
+            m.stickerMessage?.contextInfo?.quotedMessage?.conversation ||
             ''
         ).trim();
 
@@ -91,8 +62,11 @@ async function responderComando(sock, msg) {
         if (msg.key.fromMe && senderNum) donosLids.add(senderNum);
         const isDono = Boolean(msg.key.fromMe) || configBot.donos.includes(senderNum) || donosLids.has(senderNum);
 
-        if (isGrupo && typeof verificarModeracao === 'function') {
-            const bloqueado = await verificarModeracao(sock, msg, from, texto, sender, isDono, getCfg(from));
+        const cfgGrupo = isGrupo ? getCfg(from) : null;
+
+        // Só aplica moderação automática se o grupo estiver ATIVADO pelo Hospedeiro (!ligabot)
+        if (isGrupo && cfgGrupo.ativo && typeof verificarModeracao === 'function') {
+            const bloqueado = await verificarModeracao(sock, msg, from, texto, sender, isDono, cfgGrupo);
             if (bloqueado) return;
         }
 
@@ -109,50 +83,49 @@ async function responderComando(sock, msg) {
         const mentionedJid = ctx?.mentionedJid || [];
         const reply = (txt) => sock.sendMessage(from, { text: txt }, { quoted: msg });
 
+        // Comandos do Hospedeiro para ativar/desativar o bot no grupo (!ligabot / !desligabot)
+        if (cmd === 'ligabot' && isGrupo) {
+            if (!isDono) return;
+            cfgGrupo.ativo = true;
+            salvarDB();
+            sock.sendMessage(from, { react: { text: '✅', key: msg.key } }).catch(() => {});
+            return reply('⚡ *NEXUS BOT ATIVADO NESTE GRUPO!*\nO bot agora está autorizado pelo Hospedeiro a operar aqui (desde que tenha cargo de Administrador).');
+        }
+
+        if (cmd === 'desligabot' && isGrupo) {
+            if (!isDono) return;
+            cfgGrupo.ativo = false;
+            salvarDB();
+            sock.sendMessage(from, { react: { text: '🛑', key: msg.key } }).catch(() => {});
+            return reply('🛑 *NEXUS BOT DESATIVADO NESTE GRUPO!*\nO bot parou de operar aqui até ser ativado novamente com *!ligabot*.');
+        }
+
+        // TRAVA ABSOLUTA: Nos grupos, o bot NÃO opera se não foi ativado com !ligabot (exceto !ativargp pelo Dono)
+        if (isGrupo && !cfgGrupo.ativo && !(isDono && cmd === 'ativargp')) {
+            return;
+        }
+
         // Reação automática com emoji correspondente ao comando
         sock.sendMessage(from, { react: { text: obterEmojiReacao(cmd), key: msg.key } }).catch(() => {});
 
-        // Comandos exclusivos do Dono / Hospedeiro
+        // Privacidade do Grupo (Dono/Hospedeiro)
         if (cmd === 'privacidade') {
             if (!isDono) return reply('👑 Apenas o *Hospedeiro / Dono* pode alterar a privacidade.');
             const modo = (partes.at(0) || '').toLowerCase();
             if (!['on', 'off'].includes(modo)) return reply(`Use: *${p}privacidade on* (bloqueia membros neste grupo — só o Hospedeiro usa) ou *${p}privacidade off* (libera comandos públicos aos membros).`);
             if (isGrupo) {
-                getCfg(from).privacidadeOn = (modo === 'on');
+                cfgGrupo.privacidadeOn = (modo === 'on');
                 salvarDB();
                 return reply(modo === 'on'
                     ? '🔒 *PRIVACIDADE ON NESTE GRUPO!*\nO bot parou de operar para todos os membros comuns e responderá *apenas ao Hospedeiro* neste grupo.'
                     : '🔓 *PRIVACIDADE OFF NESTE GRUPO!*\nO bot voltou a funcionar para os membros nos menus e comandos que não exigem ADM.');
-            } else {
-                db.privacidadeGlobal = (modo === 'on');
-                salvarDB();
-                return reply(`👑 Privacidade global definida para *${modo.toUpperCase()}*.`);
             }
+            return reply('Use este comando dentro de um grupo.');
         }
 
-        if (cmd === 'autopv') {
-            if (!isDono) return reply('👑 Comando exclusivo do *Hospedeiro / Dono*.');
-            const st = (partes.at(0) || '').toLowerCase();
-            if (!['on', 'off'].includes(st)) return reply(`Use: *${p}autopv on* ou *${p}autopv off*`);
-            db.autoPvAtivo = (st === 'on');
-            salvarDB();
-            return reply(`🤖 *AUTO-RESPOSTA NO PV DO HOSPEDEIRO:* ${st === 'on' ? '✅ ATIVADA (responde após 15s sem resposta)' : '❌ DESATIVADA'}`);
-        }
-
-        if (cmd === 'setautopv') {
-            if (!isDono) return reply('👑 Comando exclusivo do *Hospedeiro / Dono*.');
-            if (!argTexto) return reply(`Ex: *${p}setautopv Olá! Estou ocupado no momento, respondo já.*`);
-            db.textoAutoPv = argTexto;
-            salvarDB();
-            return reply('✅ Mensagem automática do PV atualizada com sucesso!');
-        }
-
-        // Checagem de permissão de Grupo: Bot precisa ser ADM & Privacidade ON bloqueia membros
         let isAdmin = false;
         let isBotAdmin = false;
         if (isGrupo) {
-            if (db.gruposDesativados && db.gruposDesativados.includes(from) && !isDono && cmd !== 'ativargp') return;
-            const cfgGrupo = getCfg(from);
             if (cfgGrupo.privacidadeOn && !isDono) return;
 
             try {
@@ -168,13 +141,11 @@ async function responderComando(sock, msg) {
             if (!isBotAdmin && !isDono) return;
         }
 
-        // Prioridade rígida nos comandos anti... e administrativos (apenas Admins ou Hospedeiro/Dono)
         const cmdsAdminOnly = ['ban', 'add', 'promover', 'rebaixar', 'warn', 'apagar', 'abrir', 'fechar', 'mutar', 'trancarcall', 'bemvindo', 'setbemvindo', 'setdespedida', 'setpromover', 'setrebaixar', 'marcar', 'tagall', 'todos', 'bc', 'linkgp', 'resetlink', 'sorteio'];
         if ((cmd.startsWith('anti') || cmdsAdminOnly.includes(cmd)) && !isAdmin && !isDono) {
             return reply('🛡️ *ACESSO NEGADO!* Este comando exige privilégios de *Administrador* ou *Hospedeiro*.');
         }
 
-        // Menus tecnológicos com imagem
         const menus = getMenus();
         const mapaMenus = {
             menu: menus.principal, help: menus.principal,
@@ -194,3 +165,16 @@ async function responderComando(sock, msg) {
         if (isGrupo && cmd !== 'afk') checarAfk(sock, msg, from, sender, mentionedJid, ctx);
 
         if (await gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) !== null) return;
+        if (await gerenciarSuperCmds(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+        if (await executarMidia(sock, msg, from, cmd, partes, argTexto, reply) !== null) return;
+        if (isGrupo && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
+        if (await executarExtras(sock, msg, from, cmd, partes, argTexto, sender, isDono, reply) !== null) return;
+        if (await gerenciarNovos(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+        if (await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+
+    } catch (e) {
+        console.error('Erro comando:', e.message);
+    }
+}
+
+module.exports = { responderComando, getCfg };
