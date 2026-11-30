@@ -146,22 +146,15 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     const cfg = garantirCfg(from);
     const alvo = (Array.isArray(mentionedJid) ? mentionedJid.at(0) : null) || ctx?.participant;
 
-    const toggleAnti = async (chave, nome) => {
+    if (['antilink', 'antipalavrao', 'anti+18', 'anti18', 'antiflood', 'antisticker', 'bemvindo', 'trancarcall', 'anticall'].includes(cmd)) {
         const st = ((Array.isArray(partes) ? partes.at(0) : '') || argTexto || '').trim().toLowerCase();
         if (!['on', 'off'].includes(st)) return reply(`Use: *!${cmd} on* ou *!${cmd} off*`);
-        cfg[chave] = (st === 'on');
+        const mapa = { antilink: 'antilink', antipalavrao: 'antipalavrao', 'anti+18': 'anti18', anti18: 'anti18', antiflood: 'antiflood', antisticker: 'antisticker', bemvindo: 'bemvindo', trancarcall: 'trancarcall', anticall: 'trancarcall' };
+        cfg[mapa[cmd]] = (st === 'on');
         db.grupos[from] = cfg;
         salvarDB();
-        return reply(`🛡️ *${nome}:* ${st === 'on' ? '✅ ATIVADO' : '❌ DESATIVADO'}`);
-    };
-
-    if (cmd === 'antilink') return toggleAnti('antilink', 'ANTI-LINK');
-    if (cmd === 'antipalavrao') return toggleAnti('antipalavrao', 'ANTI-PALAVRÃO');
-    if (cmd === 'anti+18' || cmd === 'anti18') return toggleAnti('anti18', 'ANTI+18');
-    if (cmd === 'antiflood') return toggleAnti('antiflood', 'ANTI-FLOOD');
-    if (cmd === 'antisticker') return toggleAnti('antisticker', 'ANTI-STICKER');
-    if (cmd === 'bemvindo') return toggleAnti('bemvindo', 'BOAS-VINDAS');
-    if (cmd === 'trancarcall' || cmd === 'anticall') return toggleAnti('trancarcall', 'ANTI-CALL');
+        return reply(`🛡️ *${cmd.toUpperCase()}:* ${st === 'on' ? '✅ ATIVADO' : '❌ DESATIVADO'}`);
+    }
 
     if (cmd === 'ban' || cmd === 'kick') {
         if (!alvo) return reply('Marque alguém! Ex: *!ban @user*');
@@ -169,40 +162,50 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         await sock.groupParticipantsUpdate(from, [jidBan], 'remove');
         return sock.sendMessage(from, { text: `🔨 @${limparId(jidBan)} foi removido(a)!`, mentions: [jidBan] });
     }
+
     if (cmd === 'add') {
         const num = limparId(argTexto);
         if (!num) return reply('Ex: *!add 244923456789*');
         await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add');
         return reply(`✅ Convite enviado para *+${num}*.`);
     }
+
     if (cmd === 'promover') {
         if (!alvo) return reply('Ex: *!promover @user*');
         const jidProm = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
         await sock.groupParticipantsUpdate(from, [jidProm], 'promote');
         return sock.sendMessage(from, { text: `👑 @${limparId(jidProm)} agora é ADM!`, mentions: [jidProm] });
     }
+
     if (cmd === 'rebaixar') {
         if (!alvo) return reply('Ex: *!rebaixar @user*');
         const jidReb = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
         await sock.groupParticipantsUpdate(from, [jidReb], 'demote');
         return sock.sendMessage(from, { text: `📉 @${limparId(jidReb)} rebaixado.`, mentions: [jidReb] });
     }
+
     if (cmd === 'apagar' || cmd === 'del') {
         if (!ctx?.stanzaId) return reply('Responda à mensagem com *!apagar*');
         await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: ctx.stanzaId, participant: ctx.participant } });
         return true;
     }
+
     if (cmd === 'abrir') {
         await sock.groupSettingUpdate(from, 'not_announcement');
         return reply('🔓 *GRUPO ABERTO!*');
     }
+
     if (cmd === 'fechar') {
         await sock.groupSettingUpdate(from, 'announcement');
         return reply('🔒 *GRUPO FECHADO!*');
     }
+
     if (cmd === 'todos' || cmd === 'tagall') {
         const meta = await sock.groupMetadata(from);
         const mencoes = meta.participants.map(u => u.id);
         return sock.sendMessage(from, { text: `📢 *CHAMADA GERAL:* ${argTexto || ''}\n\n${mencoes.map(j => `@${limparId(j)}`).join(' ')}`, mentions: mencoes });
     }
+
     if (cmd === 'marcar') {
+        const meta = await sock.groupMetadata(from);
+        const comuns = meta.participants.filter(u => !u.admin).map(u => u.id);
