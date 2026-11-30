@@ -79,6 +79,12 @@ async function fimDeJogo100(sock, from, sender, respFinal) {
     await sock.sendMessage(from, { text: `🏁🏆 *FIM DO JOGO — 100 PONTOS ATINGIDOS!* 🏆🏁\n\n👑 *VENCEDOR:* @${topNum} (*${top} pontos*)\n💰 *Prêmio:* +1.000 Kz!${respFinal ? `\n✅ *Última resposta:* ${respFinal}` : ''}`, mentions: [...new Set([sender, top.at(0)])] }).catch(() => {});
 }
 
+function checarVitoriaVelha(b, s) {
+    return (b === s && b === s && b === s) || (b === s && b === s && b === s) || (b === s && b === s && b === s) ||
+           (b === s && b === s && b === s) || (b === s && b === s && b === s) || (b === s && b === s && b === s) ||
+           (b === s && b === s && b === s) || (b === s && b === s && b === s);
+}
+
 async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) {
     if (!db.placar) db.placar = {};
     const idUser = String(sender || '').split('@').at(0).split(':').at(0);
@@ -136,8 +142,7 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         if (isNaN(pos) || pos < 0 || pos > 8 || v.tab[pos] === '❌' || v.tab[pos] === '⭕') return reply('Escolha um número livre de *1 a 9*! Ex: *!jogar 5*');
         const simb = sender === v.p1 ? '❌' : '⭕';
         v.tab[pos] = simb;
-        const venceu = [,,,,,,,].some(([a, b, c]) => v.tab[a] === simb && v.tab[b] === simb && v.tab[c] === simb);
-        if (venceu) {
+        if (checarVitoriaVelha(v.tab, simb)) {
             partidasVelha.delete(from);
             db.placar[sender] = (db.placar[sender] || 0) + 10;
             salvarDB();
@@ -153,8 +158,3 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
     if (cmd === 'rank') {
         const lista = Object.entries(db.placar).sort((a, b) => b - a).slice(0, 10);
         if (!lista.length) return reply('📊 Ranking vazio! Jogue *!quiz* ou *!matematica* para ganhar +10 pts.');
-        const txt = lista.map(([jid, pts], i) => `${i + 1}º ➣ @${jid.split('@').at(0)} — *${pts} pts*`).join('\n');
-        return sock.sendMessage(from, { text: `╭━━〔 🏆 *RANKING (META: 100 PTS)* 〕━━╮\n\n${txt}\n\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`, mentions: lista.map(x => x.at(0)) }, { quoted: msg });
-    }
-
-    if (cmd === 'ppt') {
