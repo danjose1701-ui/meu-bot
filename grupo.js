@@ -1,7 +1,7 @@
 const { db, salvarDB } = require('./database');
 
 const floodMap = new Map();
-const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
+const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).split('').filter(c => c >= '0' && c <= '9').join('');
 
 const listaPalavroes = [
     'caralho', 'krl', 'cona', 'puta', 'puto', 'fdp', 'filho da puta', 'filha da puta',
@@ -20,7 +20,11 @@ const listaAdulto18 = [
     'masturbacao', 'orgia', 'strip', 'erotico', 'transar', 'trepar', 'pelada', 'pelado', 'tesao'
 ];
 
-const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(.)\1{2,}/g, '$1');
+const padroesLink = ['http://', 'https://', 'www.', '://whatsapp.com', 'wa.me/', 't.me/', 'youtu.be/', '.com/', '.net/', '.org/', '.ao/', '.br/'];
+
+function norm(t) {
+    return String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('');
+}
 
 function garantirCfg(from) {
     if (!db.grupos) db.grupos = {};
@@ -87,9 +91,9 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
 
         const textoCompleto = [texto, m.conversation, m.extendedTextMessage?.text, m.imageMessage?.caption, m.videoMessage?.caption, m.documentMessage?.caption, m.extendedTextMessage?.matchedText].filter(Boolean).join(' ');
         const limpo = norm(textoCompleto);
-        const palavras = limpo.split(/[^a-z0-9+]+/).filter(Boolean);
+        const palavras = limpo.split(' ').map(w => w.replace(/[.,!?;:()]/g, '')).filter(Boolean);
 
-        if (cfg.antilink && /(https?:\/\/|chat\.whatsapp\.com|wa\.me\/|t\.me\/|youtu\.be\/|www\.|\.com\b|\.net\b|\.org\b|\.ao\b|\.br\b)/i.test(textoCompleto)) {
+        if (cfg.antilink && padroesLink.some(lk => limpo.includes(lk))) {
             await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-LINK');
             return true;
         }
@@ -148,7 +152,7 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         return sock.sendMessage(from, { text: `🔨 @${limparId(jidBan)} foi removido(a)!`, mentions: [jidBan] });
     }
     if (cmd === 'add') {
-        const num = String(argTexto || '').replace(/\D/g, '');
+        const num = limparId(argTexto);
         if (!num) return reply('Ex: *!add 244923456789*');
         await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add');
         return reply(`✅ Convite enviado para *+${num}*.`);
@@ -182,4 +186,3 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         const comuns = meta.participants.filter(u => !u.admin).map(u => u.id);
         return sock.sendMessage(from, { text: `📣 *AVISO:* ${argTexto || ''}\n\n${comuns.map(j => `@${limparId(j)}`).join(' ')}`, mentions: comuns });
     }
-    if (cmd === 'linkgp') return reply(`🔗 https://whatsapp.com{await sock.groupInviteCode(from)}`);
