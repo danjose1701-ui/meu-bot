@@ -4,7 +4,7 @@ const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replac
 
 const listaPalavroes = ['caralho','krl','cona','puta','puto','fdp','filho da puta','filha da puta','foda','fodas','fodase','foda-se','foder','fuder','arrombado','arrombada','buceta','boceta','xoxota','rola','viado','bicha','paneleiro','vagabunda','vagabundo','desgracado','merda','bosta','cuzao','vsf','tnc','pqp','cabrao','fuck','fucking','fucker','motherfucker','bitch','shit','bullshit','asshole','dick','cock','pussy','cunt','whore','slut','bastard','wanker','stfu'];
 const listaAdulto18 = ['pornhub','xvideos','xnxx','onlyfans','redtube','youporn','xhamster','hentai','pornografia','porno','porn','nudes','nude','sexo','sex','xxx','+18','nsfw','putaria','boquete','blowjob','punheta','siririca','masturbacao','orgia','strip','erotico','transar','trepar','pelada','pelado','tesao'];
-const padroesLink = ['http://','https://','www.','://whatsapp.com','wa.me/','t.me/','youtu.be/','instagram.com','tiktok.com','facebook.com','.com/','.net/','.org/','.ao/','.br/','.xyz'];
+const padroesLink = ['http://','https://','www.','://whatsapp.com','wa.me/','t.me/','youtu.be/','youtube.com','instagram.com','tiktok.com','facebook.com','.com','.net','.org','.ao','.br','.xyz','.io'];
 
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('');
 
@@ -22,16 +22,6 @@ async function obterParticipanteReal(sock, from, sender, senderAlt) {
     } catch { return null; }
 }
 
-function resolverJidExpulsao(partReal, sender, senderAlt) {
-    if (partReal) {
-        if (partReal.phoneNumber) return limparId(partReal.phoneNumber) + '@s.whatsapp.net';
-        if (partReal.id && partReal.id.endsWith('@s.whatsapp.net')) return partReal.id;
-        return partReal.id;
-    }
-    if (senderAlt && String(senderAlt).endsWith('@s.whatsapp.net')) return senderAlt;
-    return sender;
-}
-
 async function apagarMensagem(sock, msg, from, sender) {
     try { await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: msg.key.id, participant: msg.key.participant || sender } }); }
     catch { try { await sock.sendMessage(from, { delete: msg.key }); } catch {} }
@@ -39,18 +29,29 @@ async function apagarMensagem(sock, msg, from, sender) {
 
 async function punirInfrator(sock, msg, from, sender, senderAlt, partReal, motivo) {
     await apagarMensagem(sock, msg, from, sender);
-    const jid = resolverJidExpulsao(partReal, sender, senderAlt);
-    try {
-        await sock.groupParticipantsUpdate(from, [jid], 'remove');
-        await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(jid)} foi *removido(a)* do grupo.`, mentions: [jid] });
-    } catch {
+    const candidatos = [...new Set([
+        partReal?.id,
+        partReal?.phoneNumber ? limparId(partReal.phoneNumber) + '@s.whatsapp.net' : null,
+        senderAlt && String(senderAlt).includes('@') ? senderAlt : null,
+        sender
+    ].filter(Boolean))];
+
+    const jidMencao = candidatos.at(0) || sender;
+    let removeu = false;
+
+    for (const alvoJid of candidatos) {
         try {
-            if (partReal?.id && partReal.id !== jid) {
-                await sock.groupParticipantsUpdate(from, [partReal.id], 'remove');
-                return await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(partReal.id)} foi *removido(a)* do grupo.`, mentions: [partReal.id] });
-            }
+            const res = await sock.groupParticipantsUpdate(from, [alvoJid], 'remove');
+            if (Array.isArray(res) && res.at(0)?.status && String(res.at(0).status) !== '200') continue;
+            removeu = true;
+            break;
         } catch {}
-        await sock.sendMessage(from, { text: `⚠️ *${motivo}:* Mensagem de @${limparId(jid)} apagada!`, mentions: [jid] });
+    }
+
+    if (removeu) {
+        await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(jidMencao)} foi *removido(a)* do grupo.`, mentions: [jidMencao] });
+    } else {
+        await sock.sendMessage(from, { text: `⚠️ *${motivo}:* Mensagem de @${limparId(jidMencao)} apagada!`, mentions: [jidMencao] });
     }
 }
 
@@ -70,10 +71,10 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
 
         const textoCompleto = [texto, m.conversation, m.extendedTextMessage?.text, m.imageMessage?.caption, m.videoMessage?.caption, m.documentMessage?.caption, m.extendedTextMessage?.matchedText, m.extendedTextMessage?.canonicalUrl].filter(Boolean).join(' ');
         const limpo = norm(textoCompleto);
-        const palavras = limpo.split(' ').map(w => w.replace(/[.,!?;:()\[\]"']/g, '')).filter(Boolean);
+        const palavras = limpo.split(/\s+/).map(w => w.replace(/[.,!?;:()\[\]"']/g, '')).filter(Boolean);
 
         if (cfg.antilink && padroesLink.some(lk => limpo.includes(lk))) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI-LINK'); return true; }
-        if (cfg.antipalavrao && textoCompleto && listaPalavroes.some(p => (p.includes(' ') || p.includes('-')) ? limpo.includes(p) : palavras.includes(p))) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI-PALAVRÃO'); return true; }
+        if (cfg.antipalavrao && textoCompleto && listaPalavroes.some(p => (p.includes(' ') || p.includes('-')) ? limpo.includes(p) : (palavras.includes(p) || palavras.some(w => w.startsWith(p) && w.length <= p.length + 2)))) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI-PALAVRÃO'); return true; }
         if (cfg.anti18 && (listaAdulto18.some(p => (p.includes(' ') || p.includes('+')) ? limpo.includes(p) : palavras.includes(p)) || msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2)) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI+18'); return true; }
         if (cfg.antiflood) {
             const chave = `${from}_${limparId(realSender)}`, agora = Date.now();
@@ -95,6 +96,10 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         const mapa = { antilink:'antilink', antipalavrao:'antipalavrao', 'anti+18':'anti18', anti18:'anti18', antiflood:'antiflood', antisticker:'antisticker', bemvindo:'bemvindo', trancarcall:'trancarcall', anticall:'trancarcall' };
         cfg[mapa[cmd]] = (st === 'on'); db.grupos[from] = cfg; salvarDB();
         return reply(`🛡️ *${cmd.toUpperCase()}:* ${st === 'on' ? '✅ ATIVADO' : '❌ DESATIVADO'}`);
+    }
+
+    if (cmd === 'limparchat' || cmd === 'limpatela') {
+        return sock.sendMessage(from, { text: '\u200B\n'.repeat(65) + '🧹 *Tela do chat limpa com sucesso!*' });
     }
 
     if (cmd === 'mutar' || cmd === 'mute') {
@@ -120,7 +125,7 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     if (cmd === 'warn' || cmd === 'advertir') {
         if (!alvo) return reply('Marque ou responda a quem deseja advertir! Ex: *!warn @user*');
         const part = await obterParticipanteReal(sock, from, alvo, '');
-        const jid = resolverJidExpulsao(part, alvo, '');
+        const jid = part?.id || alvo;
         if (!db.warns) db.warns = {};
         const key = `${from}_${limparId(jid)}`;
         db.warns[key] = (db.warns[key] || 0) + 1;
@@ -133,5 +138,5 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         return sock.sendMessage(from, { text: `⚠️ *ADVERTÊNCIA (${db.warns[key]}/3)* aplicada em @${limparId(jid)}!`, mentions: [jid] }, { quoted: msg });
     }
 
-    if (cmd === 'ban' || cmd === 'kick') { if (!alvo) return reply('Marque alguém!'); const part = await obterParticipanteReal(sock, from, alvo, ''); const jid = resolverJidExpulsao(part, alvo, ''); await sock.groupParticipantsUpdate(from, [jid], 'remove'); return sock.sendMessage(from, { text: `🔨 @${limparId(jid)} removido(a)!`, mentions: [jid] }); }
+    if (cmd === 'ban' || cmd === 'kick') { if (!alvo) return reply('Marque alguém!'); const part = await obterParticipanteReal(sock, from, alvo, ''); const jid = part?.id || alvo; await sock.groupParticipantsUpdate(from, [jid], 'remove'); return sock.sendMessage(from, { text: `🔨 @${limparId(jid)} removido(a)!`, mentions: [jid] }); }
     if (cmd === 'add') { const num = limparId(argTexto); if (!num) return reply('Ex: *!add 244923456789*'); await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add'); return reply(`✅ Convite enviado para *+${num}*.`); }
