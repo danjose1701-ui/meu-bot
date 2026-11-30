@@ -1,6 +1,6 @@
 const fs = require('fs');
 const http = require('http');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const { responderComando, getCfg } = require('./comandos');
 const { gerarImagemMenu } = require('./config');
@@ -8,7 +8,7 @@ const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
 
 let qrAtual = '';
-let statusTexto = '⏳ Iniciando servidor... Atualize a página em 5s.';
+let statusTexto = '⏳ Gerando QR Code... Aguarde 4 segundos.';
 
 http.createServer((req, res) => {
     if (req.url === '/creds.json') {
@@ -23,14 +23,16 @@ http.createServer((req, res) => {
     if (req.url === '/reset') {
         fs.rmSync('./sessao', { recursive: true, force: true });
         qrAtual = '';
-        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Gerando QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
+        statusTexto = '🔄 Sessão limpa! Gerando novo QR Code...';
+        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Voltando para o QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
         setTimeout(() => process.exit(0), 500);
         return;
     }
     if (qrAtual) {
-        res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cloudflare.com"></script></head><body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><div id="qr" style="background:#fff;padding:16px;display:inline-block;border-radius:12px;margin:20px auto"></div><p>Atualize (F5) se expirar.</p><script>new QRCode(document.getElementById("qr"),{text:${JSON.stringify(qrAtual)},width:280,height:280});</script></body></html>`);
+        res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cloudflare.com"></script></head><body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><div id="qr" style="background:#fff;padding:16px;display:inline-block;border-radius:12px;margin:20px auto"></div><p>A página atualiza sozinha a cada 15s.</p><script>new QRCode(document.getElementById("qr"),{text:${JSON.stringify(qrAtual)},width:280,height:280});setTimeout(()=>location.reload(),15000);</script></body></html>`);
     } else {
-        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:25px"><a href="/creds.json" style="color:#00d4ff;font-size:18px">📥 Baixar arquivo creds.json (Backup da Sessão)</a></p><p style="margin-top:20px"><a href="/reset" style="color:#ff5555">Gerar novo QR Code</a></p></body>`);
+        const autoRefresh = statusTexto.includes('✅') ? '' : '<script>setTimeout(()=>location.reload(),4000)</script>';
+        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:25px"><a href="/creds.json" style="color:#00d4ff;font-size:18px">📥 Baixar creds.json (Backup)</a></p><p style="margin-top:20px"><a href="/reset" style="color:#ff5555">Forçar novo QR Code</a></p>${autoRefresh}</body>`);
     }
 }).listen(process.env.PORT || 10000);
 
@@ -44,10 +46,8 @@ async function obterFotoUser(sock, jid) {
 
 async function iniciar() {
     const { state, saveCreds } = await useMultiFileAuthState('./sessao');
-    const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
-        version,
         logger: pino({ level: 'silent' }),
         auth: state,
         browser: Browsers.macOS('Desktop'),
