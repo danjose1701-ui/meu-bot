@@ -82,8 +82,16 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     if (cmd === 'apagar' || cmd === 'del') { if (!ctx?.stanzaId) return reply('Responda à mensagem com *!apagar*'); await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: ctx.stanzaId, participant: ctx.participant } }); return true; }
     if (cmd === 'abrir') { await sock.groupSettingUpdate(from, 'not_announcement'); return reply('🔓 *GRUPO ABERTO!*'); }
     if (cmd === 'fechar') { await sock.groupSettingUpdate(from, 'announcement'); return reply('🔒 *GRUPO FECHADO!*'); }
-    if (cmd === 'todos' || cmd === 'tagall') { const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id); return sock.sendMessage(from, { text: `📢 *CHAMADA GERAL:* ${argTexto || ''}\n\n${ids.map(j => `@${limparId(j)}`).join(' ')}`, mentions: ids }); }
-    if (cmd === 'marcar') { const m = await sock.groupMetadata(from), ids = m.participants.filter(u => !u.admin).map(u => u.id); return sock.sendMessage(from, { text: `📣 *AVISO:* ${argTexto || ''}\n\n${ids.map(j => `@${limparId(j)}`).join(' ')}`, mentions: ids }); }
+    if (cmd === 'todos' || cmd === 'tagall') {
+        const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id);
+        const listaVertical = ids.map(j => `➣ @${limparId(j)}`).join('\n');
+        return sock.sendMessage(from, { text: `📢 *CHAMADA GERAL:* ${argTexto || 'Atenção todos!'}\n\n${listaVertical}`, mentions: ids }, { quoted: msg });
+    }
+    if (cmd === 'marcar') {
+        const m = await sock.groupMetadata(from), ids = m.participants.filter(u => !u.admin).map(u => u.id);
+        const listaVertical = ids.map(j => `➣ @${limparId(j)}`).join('\n');
+        return sock.sendMessage(from, { text: `📣 *AVISO AOS MEMBROS:* ${argTexto || 'Atenção!'}\n\n${listaVertical}`, mentions: ids }, { quoted: msg });
+    }
     if (cmd === 'linkgp') return reply(`🔗 https://://whatsapp.com/${await sock.groupInviteCode(from)}`);
     if (cmd === 'resetlink') { await sock.groupRevokeInvite(from); return reply('🔄 *Link redefinido!*'); }
     if (cmd === 'regras') { const m = await sock.groupMetadata(from); return reply(`📜 *REGRAS:*\n\n${m.desc || 'Sem regras.'}`); }
