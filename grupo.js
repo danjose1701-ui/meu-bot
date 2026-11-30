@@ -1,7 +1,7 @@
 const { db, salvarDB } = require('./database');
 
 const floodMap = new Map();
-const limparId = (j) => (j || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 const listaPalavroes = [
     'caralho', 'krl', 'cona', 'puta', 'puto', 'fdp', 'filho da puta', 'filha da puta',
@@ -20,7 +20,7 @@ const listaAdulto18 = [
     'masturbacao', 'orgia', 'strip', 'erotico', 'transar', 'trepar', 'pelada', 'pelado', 'tesao'
 ];
 
-const norm = (t) => (t || '')
+const norm = (t) => String(t || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -85,7 +85,7 @@ async function punirInfrator(sock, msg, from, sender, partReal, motivo) {
     }
 }
 
-async function verificarModeracao(sock, msg, from, texto, sender, isDono, cfgRecebida) {
+async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
     try {
         if (!from || !from.endsWith('@g.us')) return false;
         if (isDono || msg.key.fromMe) return false;
@@ -183,10 +183,12 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono, cfgRec
 
 async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) {
     const cfg = garantirCfg(from);
-    const alvo = mentionedJid[0] || ctx?.participant;
+    const listaMencoes = Array.isArray(mentionedJid) ? mentionedJid : [];
+    const alvo = listaMencoes.at(0) || ctx?.participant;
 
     const toggleAnti = async (chave, nome) => {
-        const st = ((partes && partes[0]) || argTexto || '').trim().toLowerCase();
+        const primeiroArg = Array.isArray(partes) ? (partes.at(0) || '') : String(partes || '');
+        const st = (primeiroArg || argTexto || '').trim().toLowerCase();
         if (!['on', 'off'].includes(st)) return reply(`Use: *!${cmd} on* ou *!${cmd} off*`);
         cfg[chave] = (st === 'on');
         db.grupos[from] = cfg;
@@ -211,7 +213,7 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     }
 
     if (cmd === 'add') {
-        const num = argTexto.replace(/\D/g, '');
+        const num = String(argTexto || '').replace(/\D/g, '');
         if (!num) return reply('Digite o número com DDI! Ex: *!add 244923456789*');
         await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add');
         return reply(`✅ Solicitação de entrada enviada para *+${num}*.`);
@@ -222,8 +224,3 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         const partAlvo = await obterParticipanteReal(sock, from, alvo);
         const jidProm = partAlvo?.id || alvo;
         await sock.groupParticipantsUpdate(from, [jidProm], 'promote');
-        return sock.sendMessage(from, { text: `👑 @${limparId(jidProm)} agora é Administrador!`, mentions: [jidProm] });
-    }
-
-    if (cmd === 'rebaixar') {
-        if (!alvo) return reply('Marque quem será rebaixado! Ex: *!rebaixar @user*');
