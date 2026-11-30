@@ -34,7 +34,7 @@ async function restaurarSessaoUpstash() {
         for (const [nome, b64] of Object.entries(arquivos)) {
             fs.writeFileSync('./sessao/' + nome, Buffer.from(b64, 'base64'));
         }
-        console.log('☁️ Sessão restaurada do Upstash Redis!');
+        console.log('☁️ Sessão leve restaurada do Upstash Redis!');
     } catch {}
 }
 
@@ -47,11 +47,13 @@ function agendarBackupUpstash() {
             if (!fs.existsSync('./sessao')) return;
             const arquivos = {};
             for (const nome of fs.readdirSync('./sessao')) {
-                arquivos[nome] = fs.readFileSync('./sessao/' + nome).toString('base64');
+                if (nome === 'creds.json' || nome.startsWith('app-state-sync-key') || nome.startsWith('sender-key')) {
+                    arquivos[nome] = fs.readFileSync('./sessao/' + nome).toString('base64');
+                }
             }
             await redisCmd(['SET', 'whatsapp_sessao_b64', JSON.stringify(arquivos)]);
         } catch {}
-    }, 2000);
+    }, 5000);
 }
 
 let qrDataUrl = '';
@@ -69,7 +71,7 @@ http.createServer(async (req, res) => {
         return;
     }
     if (qrDataUrl) {
-        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp (Última vez!)</h2><img src="${qrDataUrl}" style="width:280px;height:280px;border:12px solid #fff;border-radius:12px;margin:20px auto"/><p>A página atualiza sozinha a cada 15s.</p><script>setTimeout(()=>location.reload(),15000);</script></body>`);
+        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${qrDataUrl}" style="width:280px;height:280px;border:12px solid #fff;border-radius:12px;margin:20px auto"/><p>A página atualiza sozinha a cada 15s.</p><script>setTimeout(()=>location.reload(),15000);</script></body>`);
     } else {
         const autoRefresh = statusTexto.includes('✅') ? '' : '<script>setTimeout(()=>location.reload(),4000)</script>';
         res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="color:#aaa">☁️ Cofre Upstash Redis: ${UPSTASH_URL ? 'Ativo' : 'Não configurado'}</p><p style="margin-top:25px"><a href="/reset" style="color:#ff5555">Forçar novo QR Code</a></p>${autoRefresh}</body>`);
@@ -94,6 +96,8 @@ async function iniciar() {
         browser: Browsers.macOS('Desktop'),
         printQRInTerminal: false,
         syncFullHistory: false,
+        shouldSyncHistoryMessage: () => false,
+        maxMsgRetryCount: 2,
         connectTimeoutMs: 60000,
         defaultQueryTimeoutMs: 0,
         keepAliveIntervalMs: 25000,
@@ -179,7 +183,6 @@ async function iniciar() {
     sock.ev.on('messages.upsert', async (upsert) => {
         for (const msg of (upsert.messages || [])) {
             if (!msg || !msg.message) continue;
-            agendarBackupUpstash();
             await responderComando(sock, msg);
         }
     });
