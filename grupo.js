@@ -1,7 +1,7 @@
 const { db, salvarDB } = require('./database');
 
 const floodMap = new Map();
-const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).split('').filter(c => c >= '0' && c <= '9').join('');
+const limparId = (j) => String(j || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
 const listaPalavroes = [
     'caralho', 'krl', 'cona', 'puta', 'puto', 'fdp', 'filho da puta', 'filha da puta',
@@ -22,9 +22,7 @@ const listaAdulto18 = [
 
 const padroesLink = ['http://', 'https://', 'www.', '://whatsapp.com', 'wa.me/', 't.me/', 'youtu.be/', '.com/', '.net/', '.org/', '.ao/', '.br/'];
 
-function norm(t) {
-    return String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('');
-}
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function garantirCfg(from) {
     if (!db.grupos) db.grupos = {};
@@ -46,30 +44,26 @@ async function obterParticipanteReal(sock, from, sender) {
     try {
         const meta = await sock.groupMetadata(from);
         const sNum = limparId(sender);
-        return meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && x === sNum)) || null;
-    } catch {
-        return null;
-    }
+        return meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].includes(sNum)) || null;
+    } catch { return null; }
 }
 
 async function apagarMensagem(sock, msg, from, sender) {
     try {
         await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: msg.key.id, participant: msg.key.participant || sender } });
     } catch {
-        try {
-            await sock.sendMessage(from, { delete: msg.key });
-        } catch {}
+        try { await sock.sendMessage(from, { delete: msg.key }); } catch {}
     }
 }
 
 async function punirInfrator(sock, msg, from, sender, partReal, motivo) {
     await apagarMensagem(sock, msg, from, sender);
-    const jidExpulsar = partReal?.id || sender;
+    const jid = partReal?.id || sender;
     try {
-        await sock.groupParticipantsUpdate(from, [jidExpulsar], 'remove');
-        await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(jidExpulsar)} foi *removido(a)* do grupo.`, mentions: [jidExpulsar] });
+        await sock.groupParticipantsUpdate(from, [jid], 'remove');
+        await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(jid)} foi *removido(a)* do grupo.`, mentions: [jid] });
     } catch {
-        await sock.sendMessage(from, { text: `⚠️ *${motivo}:* Mensagem de @${limparId(jidExpulsar)} apagada!`, mentions: [jidExpulsar] });
+        await sock.sendMessage(from, { text: `⚠️ *${motivo}:* Mensagem de @${limparId(jid)} apagada!`, mentions: [jid] });
     }
 }
 
@@ -101,29 +95,14 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
             await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-LINK');
             return true;
         }
-
-        if (cfg.antipalavrao && textoCompleto) {
-            const achou = listaPalavroes.some(p => {
-                const pn = norm(p);
-                return (pn.includes(' ') || pn.includes('-')) ? limpo.includes(pn) : palavras.includes(pn);
-            });
-            if (achou) {
-                await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-PALAVRÃO');
-                return true;
-            }
+        if (cfg.antipalavrao && textoCompleto && listaPalavroes.some(p => { const pn = norm(p); return (pn.includes(' ') || pn.includes('-')) ? limpo.includes(pn) : palavras.includes(pn); })) {
+            await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-PALAVRÃO');
+            return true;
         }
-
-        if (cfg.anti18) {
-            const achou18 = listaAdulto18.some(p => {
-                const pn = norm(p);
-                return (pn.includes(' ') || pn.includes('+')) ? limpo.includes(pn) : palavras.includes(pn);
-            });
-            if (achou18 || msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2) {
-                await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI+18');
-                return true;
-            }
+        if (cfg.anti18 && (listaAdulto18.some(p => { const pn = norm(p); return (pn.includes(' ') || pn.includes('+')) ? limpo.includes(pn) : palavras.includes(pn); }) || msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2)) {
+            await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI+18');
+            return true;
         }
-
         if (cfg.antiflood) {
             const chave = `${from}_${limparId(realSender)}`;
             const agora = Date.now();
@@ -137,17 +116,15 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
             }
         }
         return false;
-    } catch {
-        return false;
-    }
+    } catch { return false; }
 }
 
 async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) {
     const cfg = garantirCfg(from);
-    const alvo = (Array.isArray(mentionedJid) ? mentionedJid.at(0) : null) || ctx?.participant;
+    const alvo = (Array.isArray(mentionedJid) ? mentionedJid[0] : null) || ctx?.participant;
 
     if (['antilink', 'antipalavrao', 'anti+18', 'anti18', 'antiflood', 'antisticker', 'bemvindo', 'trancarcall', 'anticall'].includes(cmd)) {
-        const st = ((Array.isArray(partes) ? partes.at(0) : '') || argTexto || '').trim().toLowerCase();
+        const st = ((Array.isArray(partes) ? partes[0] : '') || argTexto || '').trim().toLowerCase();
         if (!['on', 'off'].includes(st)) return reply(`Use: *!${cmd} on* ou *!${cmd} off*`);
         const mapa = { antilink: 'antilink', antipalavrao: 'antipalavrao', 'anti+18': 'anti18', anti18: 'anti18', antiflood: 'antiflood', antisticker: 'antisticker', bemvindo: 'bemvindo', trancarcall: 'trancarcall', anticall: 'trancarcall' };
         cfg[mapa[cmd]] = (st === 'on');
@@ -158,54 +135,47 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
 
     if (cmd === 'ban' || cmd === 'kick') {
         if (!alvo) return reply('Marque alguém! Ex: *!ban @user*');
-        const jidBan = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
-        await sock.groupParticipantsUpdate(from, [jidBan], 'remove');
-        return sock.sendMessage(from, { text: `🔨 @${limparId(jidBan)} foi removido(a)!`, mentions: [jidBan] });
+        const jid = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
+        await sock.groupParticipantsUpdate(from, [jid], 'remove');
+        return sock.sendMessage(from, { text: `🔨 @${limparId(jid)} foi removido(a)!`, mentions: [jid] });
     }
-
     if (cmd === 'add') {
         const num = limparId(argTexto);
         if (!num) return reply('Ex: *!add 244923456789*');
         await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add');
         return reply(`✅ Convite enviado para *+${num}*.`);
     }
-
     if (cmd === 'promover') {
         if (!alvo) return reply('Ex: *!promover @user*');
-        const jidProm = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
-        await sock.groupParticipantsUpdate(from, [jidProm], 'promote');
-        return sock.sendMessage(from, { text: `👑 @${limparId(jidProm)} agora é ADM!`, mentions: [jidProm] });
+        const jid = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
+        await sock.groupParticipantsUpdate(from, [jid], 'promote');
+        return sock.sendMessage(from, { text: `👑 @${limparId(jid)} agora é ADM!`, mentions: [jid] });
     }
-
     if (cmd === 'rebaixar') {
         if (!alvo) return reply('Ex: *!rebaixar @user*');
-        const jidReb = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
-        await sock.groupParticipantsUpdate(from, [jidReb], 'demote');
-        return sock.sendMessage(from, { text: `📉 @${limparId(jidReb)} rebaixado.`, mentions: [jidReb] });
+        const jid = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
+        await sock.groupParticipantsUpdate(from, [jid], 'demote');
+        return sock.sendMessage(from, { text: `📉 @${limparId(jid)} rebaixado.`, mentions: [jid] });
     }
-
     if (cmd === 'apagar' || cmd === 'del') {
         if (!ctx?.stanzaId) return reply('Responda à mensagem com *!apagar*');
         await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: ctx.stanzaId, participant: ctx.participant } });
         return true;
     }
-
-    if (cmd === 'abrir') {
-        await sock.groupSettingUpdate(from, 'not_announcement');
-        return reply('🔓 *GRUPO ABERTO!*');
-    }
-
-    if (cmd === 'fechar') {
-        await sock.groupSettingUpdate(from, 'announcement');
-        return reply('🔒 *GRUPO FECHADO!*');
-    }
-
+    if (cmd === 'abrir') { await sock.groupSettingUpdate(from, 'not_announcement'); return reply('🔓 *GRUPO ABERTO!*'); }
+    if (cmd === 'fechar') { await sock.groupSettingUpdate(from, 'announcement'); return reply('🔒 *GRUPO FECHADO!*'); }
     if (cmd === 'todos' || cmd === 'tagall') {
         const meta = await sock.groupMetadata(from);
         const mencoes = meta.participants.map(u => u.id);
         return sock.sendMessage(from, { text: `📢 *CHAMADA GERAL:* ${argTexto || ''}\n\n${mencoes.map(j => `@${limparId(j)}`).join(' ')}`, mentions: mencoes });
     }
-
     if (cmd === 'marcar') {
         const meta = await sock.groupMetadata(from);
         const comuns = meta.participants.filter(u => !u.admin).map(u => u.id);
+        return sock.sendMessage(from, { text: `📣 *AVISO:* ${argTexto || ''}\n\n${comuns.map(j => `@${limparId(j)}`).join(' ')}`, mentions: comuns });
+    }
+    if (cmd === 'linkgp') return reply(`🔗 https://://whatsapp.com/${await sock.groupInviteCode(from)}`);
+    if (cmd === 'resetlink') { await sock.groupRevokeInvite(from); return reply('🔄 *Link redefinido!*'); }
+    if (cmd === 'regras') { const m = await sock.groupMetadata(from); return reply(`📜 *REGRAS:*\n\n${m.desc || 'Sem regras.'}`); }
+    if (cmd === 'infogrupo') {
+        const m = await sock.groupMetadata(from);
