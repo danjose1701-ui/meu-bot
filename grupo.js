@@ -57,7 +57,7 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         cfg[mapa[cmd]] = (st === 'on'); salvarDB();
         return reply(`🛡️ *${cmd.toUpperCase()}:* ${st === 'on' ? '✅ ATIVADO' : '❌ DESATIVADO'}`);
     }
-    if (cmd === 'limparchat' || cmd === 'limpatela') return sock.sendMessage(from, { text: '.\n'.repeat(65) + '🧹 *Chat limpo!*' });
+    if (['limpargrupo','limparchat','limpatela','limpar'].includes(cmd)) return sock.sendMessage(from, { text: '.\n'.repeat(65) + '🧹 *Chat limpo com sucesso!*' });
     if (cmd === 'mutar') { const m = Math.max(1, parseInt(argTexto, 10) || 5); await sock.groupSettingUpdate(from, 'announcement'); await reply(`🔇 *Mutado por ${m} min!*`); setTimeout(() => sock.groupSettingUpdate(from, 'not_announcement').catch(() => {}), m * 60000); return true; }
     if (cmd === 'bc') { if (!argTexto) return reply('Ex: *!bc Aviso*'); const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id); return sock.sendMessage(from, { text: `📢 *COMUNICADO*\n\n${argTexto}`, mentions: ids }, { quoted: msg }); }
     if (cmd === 'ban') { if (!alvo) return reply('Marque alguém!'); const j = (await getPart(sock, from, alvo, ''))?.id || alvo; await sock.groupParticipantsUpdate(from, [j], 'remove'); return sock.sendMessage(from, { text: `🔨 @${limparId(j)} removido!`, mentions: [j] }); }
