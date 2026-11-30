@@ -1,5 +1,6 @@
 const fs = require('fs');
 const http = require('http');
+const QRCode = require('qrcode');
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const { responderComando, getCfg } = require('./comandos');
@@ -7,7 +8,7 @@ const { gerarImagemMenu } = require('./config');
 const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
 
-let qrAtual = '';
+let qrDataUrl = '';
 let statusTexto = '⏳ Gerando QR Code... Aguarde 4 segundos.';
 
 http.createServer((req, res) => {
@@ -22,14 +23,14 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (req.url === '/reset') {
         fs.rmSync('./sessao', { recursive: true, force: true });
-        qrAtual = '';
+        qrDataUrl = '';
         statusTexto = '🔄 Sessão limpa! Gerando novo QR Code...';
         res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Voltando para o QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
         setTimeout(() => process.exit(0), 500);
         return;
     }
-    if (qrAtual) {
-        res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cloudflare.com"></script></head><body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><div id="qr" style="background:#fff;padding:16px;display:inline-block;border-radius:12px;margin:20px auto"></div><p>A página atualiza sozinha a cada 15s.</p><script>new QRCode(document.getElementById("qr"),{text:${JSON.stringify(qrAtual)},width:280,height:280});setTimeout(()=>location.reload(),15000);</script></body></html>`);
+    if (qrDataUrl) {
+        res.end(`<body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><img src="${qrDataUrl}" style="width:280px;height:280px;border:12px solid #fff;border-radius:12px;margin:20px auto"/><p>A página atualiza sozinha a cada 15s.</p><script>setTimeout(()=>location.reload(),15000);</script></body>`);
     } else {
         const autoRefresh = statusTexto.includes('✅') ? '' : '<script>setTimeout(()=>location.reload(),4000)</script>';
         res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:25px"><a href="/creds.json" style="color:#00d4ff;font-size:18px">📥 Baixar creds.json (Backup)</a></p><p style="margin-top:20px"><a href="/reset" style="color:#ff5555">Forçar novo QR Code</a></p>${autoRefresh}</body>`);
@@ -61,10 +62,10 @@ async function iniciar() {
 
     sock.ev.on('creds.update', saveCreds);
 
-    sock.ev.on('connection.update', (update) => {
+    sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
-            qrAtual = qr;
+            qrDataUrl = await QRCode.toDataURL(qr);
             statusTexto = '📲 QR Code aguardando leitura...';
             console.log('📲 Novo QR Code gerado!');
         }
@@ -76,7 +77,7 @@ async function iniciar() {
             }
             setTimeout(() => iniciar(), 3000);
         } else if (connection === 'open') {
-            qrAtual = '';
+            qrDataUrl = '';
             statusTexto = '✅ Bot Online e Conectado no WhatsApp!';
             console.log('✅ Bot conectado com sucesso!');
         }
