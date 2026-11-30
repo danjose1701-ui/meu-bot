@@ -15,7 +15,6 @@ function getCfg(from) {
     if (!db.grupos) db.grupos = {};
     if (!db.grupos[from]) {
         db.grupos[from] = {
-            ativo: false,
             antilink: false, antipalavrao: false, anti18: false,
             antiflood: false, antisticker: false, bemvindo: false,
             trancarcall: false, privacidadeOn: false,
@@ -52,7 +51,7 @@ function obterEmojiReacao(cmd) {
     if (['quiz', 'matematica', 'charada', 'adivinha', 'resposta', 'parar', 'rank', 'velha', 'jogar', 'batalha', 'ppt', 'dado', 'moeda'].includes(cmd)) return '🎮';
     if (['s', 'sticker', 'toimg', 'ia', 'meta', 'tts', 'wiki', 'traduzir', 'clima', 'calcular', 'qr', 'encurtar', 'converter'].includes(cmd)) return '🤖';
     if (['saldo', 'diario', 'trabalhar', 'pix', 'apostar'].includes(cmd)) return '💰';
-    if (['ligabot', 'desligabot', 'privacidade', 'listagrupos', 'ativargp', 'desativargp', 'bcgeral', 'silenciar', 'bloquear'].includes(cmd)) return '👑';
+    if (['privacidade', 'listagrupos', 'ativargp', 'desativargp', 'bcgeral', 'silenciar', 'bloquear'].includes(cmd)) return '👑';
     return '✨';
 }
 
@@ -93,8 +92,8 @@ async function responderComando(sock, msg) {
 
         const cfgGrupo = isGrupo ? getCfg(from) : null;
 
-        // Moderação automática (atua sempre que o grupo estiver ativado com !ligabot)
-        if (isGrupo && cfgGrupo.ativo && typeof verificarModeracao === 'function') {
+        // Moderação automática ativa em todos os grupos onde estiver ligada (!antipalavrao on, !anti+18 on, etc.)
+        if (isGrupo && typeof verificarModeracao === 'function') {
             const bloqueado = await verificarModeracao(sock, msg, from, texto, sender, isDono, cfgGrupo);
             if (bloqueado) return;
         }
@@ -111,29 +110,6 @@ async function responderComando(sock, msg) {
         const ctx = m.extendedTextMessage?.contextInfo;
         const mentionedJid = ctx?.mentionedJid || [];
         const reply = (txt) => sock.sendMessage(from, { text: txt }, { quoted: msg });
-
-        // Ativar / Desativar o bot no grupo (!ligabot / !desligabot)
-        if (cmd === 'ligabot' && isGrupo) {
-            if (!isDono && !isAdmin) return reply('👑 Apenas o *Hospedeiro / Dono* ou *Admins* podem usar *!ligabot*.');
-            if (isDono && senderNum) donosLids.add(senderNum);
-            cfgGrupo.ativo = true;
-            salvarDB();
-            sock.sendMessage(from, { react: { text: '✅', key: msg.key } }).catch(() => {});
-            return reply('⚡ *NEXUS BOT ATIVADO NESTE GRUPO!*\nO bot agora está operando aqui.');
-        }
-
-        if (cmd === 'desligabot' && isGrupo) {
-            if (!isDono && !isAdmin) return reply('👑 Apenas o *Hospedeiro / Dono* ou *Admins* podem usar *!desligabot*.');
-            cfgGrupo.ativo = false;
-            salvarDB();
-            sock.sendMessage(from, { react: { text: '🛑', key: msg.key } }).catch(() => {});
-            return reply('🛑 *NEXUS BOT DESATIVADO NESTE GRUPO!*\nO bot parou de operar aqui até ser ativado novamente com *!ligabot*.');
-        }
-
-        // TRAVA ABSOLUTA: Nos grupos, o bot NÃO opera se não foi ativado com !ligabot
-        if (isGrupo && !cfgGrupo.ativo && !(isDono && cmd === 'ativargp')) {
-            return;
-        }
 
         // Reação automática com emoji correspondente ao comando
         sock.sendMessage(from, { react: { text: obterEmojiReacao(cmd), key: msg.key } }).catch(() => {});
@@ -153,6 +129,7 @@ async function responderComando(sock, msg) {
         }
 
         if (isGrupo) {
+            if (db.gruposDesativados && db.gruposDesativados.includes(from) && !isDono && cmd !== 'ativargp') return;
             if (cfgGrupo.privacidadeOn && !isDono) return;
             if (!isBotAdmin && !isDono) return;
         }
@@ -186,3 +163,11 @@ async function responderComando(sock, msg) {
         if (isGrupo && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
         if (await executarExtras(sock, msg, from, cmd, partes, argTexto, sender, isDono, reply) !== null) return;
         if (await gerenciarNovos(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+        if (await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+
+    } catch (e) {
+        console.error('Erro comando:', e.message);
+    }
+}
+
+module.exports = { responderComando, getCfg };
