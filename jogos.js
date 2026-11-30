@@ -1,17 +1,16 @@
 const { db, salvarDB } = require('./database');
-
 const torneios = new Map();
 const partidasVelha = new Map();
 
 const bancoQuiz = [
-    { p: 'Qual é a capital de Angola?\nA) Benguela\nB) Luanda\nC) Huambo\nD) Lobito', r: 'b', textoCerta: 'B) Luanda' },
-    { p: 'Qual o maior planeta do Sistema Solar?\nA) Marte\nB) Terra\nC) Júpiter\nD) Saturno', r: 'c', textoCerta: 'C) Júpiter' },
-    { p: 'Quantos segundos tem 1 hora?\nA) 3600\nB) 1800\nC) 600\nD) 7200', r: 'a', textoCerta: 'A) 3600' },
-    { p: 'Qual é o símbolo químico do Ouro?\nA) Ag\nB) Fe\nC) Au\nD) Go', r: 'c', textoCerta: 'C) Au' },
-    { p: 'Qual é a moeda oficial de Angola?\nA) Euro\nB) Metical\nC) Real\nD) Kwanza', r: 'd', textoCerta: 'D) Kwanza' },
-    { p: 'Quantos lados tem um hexágono?\nA) 5\nB) 6\nC) 7\nD) 8', r: 'b', textoCerta: 'B) 6' },
-    { p: 'Qual planeta é conhecido como Planeta Vermelho?\nA) Vênus\nB) Mercúrio\nC) Marte\nD) Urano', r: 'c', textoCerta: 'C) Marte' },
-    { p: 'Qual animal é conhecido como Rei da Selva?\nA) Tigre\nB) Leão\nC) Elefante\nD) Lobo', r: 'b', textoCerta: 'B) Leão' }
+    { p: 'Qual é a capital de Angola?\nA) Benguela\nB) Luanda\nC) Huambo\nD) Lobito', r: 'b', ex: 'B) Luanda' },
+    { p: 'Qual o maior planeta do Sistema Solar?\nA) Marte\nB) Terra\nC) Júpiter\nD) Saturno', r: 'c', ex: 'C) Júpiter' },
+    { p: 'Quantos segundos tem 1 hora?\nA) 3600\nB) 1800\nC) 600\nD) 7200', r: 'a', ex: 'A) 3600' },
+    { p: 'Qual é o símbolo químico do Ouro?\nA) Ag\nB) Fe\nC) Au\nD) Go', r: 'c', ex: 'C) Au' },
+    { p: 'Qual é a moeda oficial de Angola?\nA) Euro\nB) Metical\nC) Real\nD) Kwanza', r: 'd', ex: 'D) Kwanza' },
+    { p: 'Quantos lados tem um hexágono?\nA) 5\nB) 6\nC) 7\nD) 8', r: 'b', ex: 'B) 6' },
+    { p: 'Qual planeta é o Planeta Vermelho?\nA) Vênus\nB) Mercúrio\nC) Marte\nD) Urano', r: 'c', ex: 'C) Marte' },
+    { p: 'Qual animal é o Rei da Selva?\nA) Tigre\nB) Leão\nC) Elefante\nD) Lobo', r: 'b', ex: 'B) Leão' }
 ];
 
 const bancoCharada = [
@@ -26,127 +25,96 @@ const bancoCharada = [
 ];
 
 const bancoAdivinha = [
-    { p: 'Fruta amarela muito comum em Angola: *B _ N _ N _*', r: 'banana' },
+    { p: 'Fruta amarela comum em Angola: *B _ N _ N _*', r: 'banana' },
     { p: 'Meio de transporte aéreo: *A V _ _ O*', r: 'aviao' },
     { p: 'Astro que ilumina o dia: *S _ L*', r: 'sol' },
-    { p: 'Aparelho usado para ligar: *T E L E _ O N E*', r: 'telefone' },
+    { p: 'Aparelho para ligar: *T E L E _ O N E*', r: 'telefone' },
     { p: 'Bebida essencial para a vida: *A G _ A*', r: 'agua' },
     { p: 'Capital de Portugal: *L I S _ O A*', r: 'lisboa' },
     { p: 'Esporte mais popular do mundo: *F U T E _ O L*', r: 'futebol' }
 ];
 
-const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('').trim();
+const desenharTab = (b) => `${b} | ${b} | ${b}\n${b} | ${b} | ${b}\n${b} | ${b} | ${b}`;
 
 function gerarDesafio(tipo) {
     if (tipo === 'matematica') {
-        const a = Math.floor(Math.random() * 45) + 10;
-        const b = Math.floor(Math.random() * 35) + 5;
-        const ops = ['+', '-', '*'];
-        const op = ops[Math.floor(Math.random() * ops.length)];
+        const a = Math.floor(Math.random() * 45) + 10, b = Math.floor(Math.random() * 35) + 5;
+        const op = ['+', '-', '*'][Math.floor(Math.random() * 3)];
         const res = op === '+' ? a + b : (op === '-' ? a - b : a * b);
-        return { pergunta: `Quanto é *${a} ${op} ${b}*?`, resposta: String(res), exibicao: String(res) };
+        return { pergunta: `Quanto é *${a} ${op} ${b}*?`, resposta: String(res), ex: String(res) };
     }
     if (tipo === 'quiz') {
         const item = bancoQuiz[Math.floor(Math.random() * bancoQuiz.length)];
-        return { pergunta: item.p, resposta: item.r, exibicao: item.textoCerta };
+        return { pergunta: item.p, resposta: item.r, ex: item.ex };
     }
     const lista = tipo === 'charada' ? bancoCharada : bancoAdivinha;
     const item = lista[Math.floor(Math.random() * lista.length)];
-    return { pergunta: item.p, resposta: item.r, exibicao: item.r };
+    return { pergunta: item.p, resposta: item.r, ex: item.r };
 }
 
 async function lancarRodada(sock, from) {
     const t = torneios.get(from);
     if (!t) return;
-    clearTimeout(t.timer);
+    if (t.timer) clearTimeout(t.timer);
     t.rodada += 1;
-    const desafio = gerarDesafio(t.tipo);
-    t.atual = desafio;
-
+    t.atual = gerarDesafio(t.tipo);
     const dica = t.tipo === 'quiz' ? '*!resposta a*, *b*, *c* ou *d*' : '*!resposta sua_resposta*';
-    await sock.sendMessage(from, {
-        text: `╭━━〔 🎮 *${t.tipo.toUpperCase()} — PERGUNTA #${t.rodada}* 〕━━╮\n┃ ⏱️ *Duração:* 30 segundos\n┃ 🎯 *Acerto:* +10 pontos (Meta: 100 pts)\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n❓ ${desafio.pergunta}\n\n💡 _Responda com ${dica}_`
-    });
-
+    await sock.sendMessage(from, { text: `╭━━〔 🎮 *${t.tipo.toUpperCase()} — PERGUNTA #${t.rodada}* 〕━━╮\n┃ ⏱️ *Tempo:* 30s | 🎯 *Acerto:* +10 pts (Meta: 100)\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n❓ ${t.atual.pergunta}\n\n💡 _Responda com ${dica}_` }).catch(() => {});
     t.timer = setTimeout(async () => {
         if (!torneios.has(from)) return;
-        await sock.sendMessage(from, {
-            text: `⌛ *TEMPO ESGOTADO (30s)!*\n✅ *Resposta certa:* *${desafio.exibicao}*\n\n⚡ _Enviando próxima pergunta em 3 segundos..._`
-        });
+        await sock.sendMessage(from, { text: `⌛ *TEMPO ESGOTADO (30s)!*\n✅ *Resposta:* *${t.atual.ex}*\n\n⚡ _Próxima pergunta em 3s..._` }).catch(() => {});
         setTimeout(() => lancarRodada(sock, from), 3000);
     }, 30000);
 }
 
-async function finalizarPorCemPontos(sock, from, sender, ultimaResposta) {
-    const idUser = (sender || '').split('@').at(0).split(':').at(0);
+async function fimDeJogo100(sock, from, sender, respFinal) {
+    const idUser = String(sender || '').split('@').at(0).split(':').at(0);
     if (!db.economia) db.economia = {};
+    if (!db.placar) db.placar = {};
     db.economia[idUser] = (db.economia[idUser] || 0) + 1000;
     salvarDB();
-
-    const rankingSala = Object.entries(db.placar || {}).sort((a, b) => b - a);
-    const [topJid, topPts] = rankingSala.at(0) || [sender, 100];
-    const topNum = topJid.split('@').at(0).split(':').at(0);
-
-    await sock.sendMessage(from, {
-        text: `🏁🏆 *FIM DO JOGO — META DE 100 PONTOS ATINGIDA!* 🏆🏁\n\n👑 *VENCEDOR COM MAIS PONTOS:* @${topNum}\n⭐ *Pontuação Total:* *${topPts} pontos*\n💰 *Prêmio:* +1.000 Kz adicionados à carteira!${ultimaResposta ? `\n✅ *Última resposta:* ${ultimaResposta}` : ''}`,
-        mentions: [...new Set([sender, topJid])]
-    });
+    const top = Object.entries(db.placar).sort((a, b) => b - a).at(0) || [sender, 100];
+    const topNum = top.at(0).split('@').at(0).split(':').at(0);
+    await sock.sendMessage(from, { text: `🏁🏆 *FIM DO JOGO — 100 PONTOS ATINGIDOS!* 🏆🏁\n\n👑 *VENCEDOR:* @${topNum} (*${top} pontos*)\n💰 *Prêmio:* +1.000 Kz!${respFinal ? `\n✅ *Última resposta:* ${respFinal}` : ''}`, mentions: [...new Set([sender, top.at(0)])] }).catch(() => {});
 }
 
 async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) {
-    const idUser = (sender || '').split('@').at(0).split(':').at(0);
+    if (!db.placar) db.placar = {};
+    const idUser = String(sender || '').split('@').at(0).split(':').at(0);
 
     if (['quiz', 'matematica', 'charada', 'adivinha'].includes(cmd)) {
-        if (torneios.has(from)) {
-            return reply(`⚠️ Já existe um jogo de *${torneios.get(from).tipo.toUpperCase()}* ativo aqui!\nUse *!resposta* para responder ou *!parar* (Admins/Hospedeiro).`);
-        }
+        if (torneios.has(from)) return reply(`⚠️ Já existe um jogo de *${torneios.get(from).tipo.toUpperCase()}* ativo! Use *!resposta* ou *!parar*.`);
         torneios.set(from, { tipo: cmd, rodada: 0, atual: null, timer: null });
-        await reply(`🚀 *JOGO DE ${cmd.toUpperCase()} INICIADO!*\n⭐ Cada acerto vale *+10 pontos*.\n🏆 O jogo termina quando alguém alcançar *100 pontos*!`);
-        return lancarRodada(sock, from);
+        await reply(`🚀 *JOGO DE ${cmd.toUpperCase()} INICIADO!*\n⭐ Cada acerto vale *+10 pontos*. Vence quem chegar a *100 pontos*!`);
+        await lancarRodada(sock, from);
+        return true;
     }
 
     if (cmd === 'resposta' || cmd === 'r') {
         const t = torneios.get(from);
-        if (!t || !t.atual) return reply('Nenhum jogo ativo no momento. Comece com *!quiz*, *!matematica*, *!charada* ou *!adivinha*.');
+        if (!t || !t.atual) return reply('Nenhum jogo ativo. Inicie com *!quiz*, *!matematica*, *!charada* ou *!adivinha*.');
         if (!argTexto) return reply('Digite sua resposta! Ex: *!resposta b*');
-
-        const palpite = norm(argTexto);
-        const correta = norm(t.atual.resposta);
-        const acertou = palpite === correta || (t.tipo === 'quiz' && norm(t.atual.exibicao).includes(palpite) && palpite.length >= 3);
-
-        if (acertou) {
-            clearTimeout(t.timer);
+        const palpite = norm(argTexto), correta = norm(t.atual.resposta);
+        if (palpite === correta || (t.tipo === 'quiz' && norm(t.atual.ex).includes(palpite) && palpite.length >= 3)) {
+            if (t.timer) clearTimeout(t.timer);
+            const respEx = t.atual.ex;
+            t.atual = null;
             db.placar[sender] = (db.placar[sender] || 0) + 10;
             salvarDB();
-            const ptsAtual = db.placar[sender];
-
-            if (ptsAtual >= 100) {
-                const respFinal = t.atual.exibicao;
-                torneios.delete(from);
-                await finalizarPorCemPontos(sock, from, sender, respFinal);
-                return true;
-            }
-
-            await sock.sendMessage(from, {
-                text: `✅ *ACERTOU!*\n👤 *Jogador:* @${idUser}\n⭐ *Ganhou:* *+10 pontos* (Total: *${ptsAtual} / 100 pts*)\n\n⚡ _Mandando outra pergunta em 3 segundos..._`,
-                mentions: [sender]
-            }, { quoted: msg });
-
+            const pts = db.placar[sender];
+            if (pts >= 100) { torneios.delete(from); await fimDeJogo100(sock, from, sender, respEx); return true; }
+            await sock.sendMessage(from, { text: `✅ *ACERTOU!*\n👤 @${idUser} ganhou *+10 pontos* (Total: *${pts} / 100 pts*)\n\n⚡ _Mandando próxima pergunta em 3s..._`, mentions: [sender] }, { quoted: msg });
             setTimeout(() => lancarRodada(sock, from), 3000);
             return true;
-        } else {
-            return reply('❌ Resposta errada! Tente novamente antes dos 30s acabarem.');
         }
+        return reply('❌ Resposta errada! Tente novamente.');
     }
 
     if (cmd === 'parar') {
-        if (!torneios.has(from) && !partidasVelha.has(from)) return reply('Não há nenhum jogo rodando neste grupo.');
-        if (!isAdmin && !isDono) return reply('🛡️ Apenas *Administradores* ou o *Hospedeiro* podem parar o jogo.');
-        if (torneios.has(from)) {
-            const t = torneios.get(from);
-            clearTimeout(t.timer);
-            torneios.delete(from);
-        }
+        if (!torneios.has(from) && !partidasVelha.has(from)) return reply('Nenhum jogo rodando aqui.');
+        if (!isAdmin && !isDono) return reply('🛡️ Apenas *Admins* ou *Hospedeiro* podem parar o jogo.');
+        if (torneios.has(from)) { clearTimeout(torneios.get(from).timer); torneios.delete(from); }
         partidasVelha.delete(from);
         return sock.sendMessage(from, { text: `🛑 *JOGO ENCERRADO* por @${idUser}!`, mentions: [sender] }, { quoted: msg });
     }
@@ -154,37 +122,39 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
     if (cmd === 'velha') {
         const ctx = msg.message?.extendedTextMessage?.contextInfo;
         const adv = ctx?.mentionedJid?.at(0) || ctx?.participant;
-        if (!adv || adv === sender) return reply('🎮 *COMO JOGAR JOGO DA VELHA:*\nMarque um adversário! Ex: *!velha @amigo*');
+        if (!adv || adv === sender) return reply('Marque um adversário! Ex: *!velha @amigo*');
         const tab = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣'];
         partidasVelha.set(from, { p1: sender, p2: adv, vez: sender, tab });
-        const desenhar = (b) => `${b} | ${b} | ${b}\n${b} | ${b} | ${b}\n${b} | ${b} | ${b}`;
-        return sock.sendMessage(from, {
-            text: `⭕❌ *JOGO DA VELHA INICIADO!*\n\n❌ @${idUser} 🆚 ⭕ @${adv.split('@').at(0)}\n\n${desenhar(tab)}\n\n👉 *Vez de:* @${idUser}\n💡 _Digite *!jogar 5* (escolha um número de 1 a 9)_`,
-            mentions: [sender, adv]
-        }, { quoted: msg });
+        return sock.sendMessage(from, { text: `⭕❌ *JOGO DA VELHA*\n❌ @${idUser} 🆚 ⭕ @${adv.split('@').at(0)}\n\n${desenharTab(tab)}\n\n👉 *Vez de:* @${idUser} (digite *!jogar 5*)`, mentions: [sender, adv] }, { quoted: msg });
     }
 
     if (cmd === 'jogar') {
         const v = partidasVelha.get(from);
-        if (!v) return reply('Nenhuma partida de Jogo da Velha ativa. Comece com *!velha @amigo*');
-        if (sender !== v.vez) return reply('⏳ Aguarde a vez do outro jogador!');
-        const pos = parseInt(partes.at(0), 10) - 1;
-        if (isNaN(pos) || pos < 0 || pos > 8 || v.tab[pos] === '❌' || v.tab[pos] === '⭕') {
-            return reply('Escolha uma casa livre de *1 a 9*! Ex: *!jogar 5*');
-        }
+        if (!v) return reply('Comece com *!velha @amigo*');
+        if (sender !== v.vez) return reply('⏳ Aguarde sua vez!');
+        const pos = parseInt(Array.isArray(partes) ? partes.at(0) : partes, 10) - 1;
+        if (isNaN(pos) || pos < 0 || pos > 8 || v.tab[pos] === '❌' || v.tab[pos] === '⭕') return reply('Escolha um número livre de *1 a 9*! Ex: *!jogar 5*');
         const simb = sender === v.p1 ? '❌' : '⭕';
         v.tab[pos] = simb;
-        const linhas = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-        const venceu = linhas.some(([a,b,c]) => v.tab[a] === simb && v.tab[b] === simb && v.tab[c] === simb);
-        const desenhar = (b) => `${b} | ${b} | ${b}\n${b} | ${b} | ${b}\n${b} | ${b} | ${b}`;
-
+        const venceu = [,,,,,,,].some(([a, b, c]) => v.tab[a] === simb && v.tab[b] === simb && v.tab[c] === simb);
         if (venceu) {
             partidasVelha.delete(from);
             db.placar[sender] = (db.placar[sender] || 0) + 10;
             salvarDB();
-            const ptsAtual = db.placar[sender];
-            if (ptsAtual >= 100) {
-                await finalizarPorCemPontos(sock, from, sender, 'Vitória no Jogo da Velha');
-                return true;
-            }
-            return sock.sendMessage(from, {
+            const pts = db.placar[sender];
+            if (pts >= 100) { await fimDeJogo100(sock, from, sender, 'Vitória no Jogo da Velha'); return true; }
+            return sock.sendMessage(from, { text: `🎉 *VITÓRIA NO JOGO DA VELHA!*\n\n${desenharTab(v.tab)}\n\n🏆 @${idUser} (*+10 pts* | Total: *${pts}/100*)`, mentions: [sender] }, { quoted: msg });
+        }
+        if (!v.tab.some(c => c !== '❌' && c !== '⭕')) { partidasVelha.delete(from); return reply(`🤝 *EMPATE!*\n\n${desenharTab(v.tab)}`); }
+        v.vez = sender === v.p1 ? v.p2 : v.p1;
+        return sock.sendMessage(from, { text: `⭕❌ *JOGO DA VELHA*\n\n${desenharTab(v.tab)}\n\n👉 *Vez de:* @${v.vez.split('@').at(0)} (digite *!jogar 1..9*)`, mentions: [v.vez] }, { quoted: msg });
+    }
+
+    if (cmd === 'rank') {
+        const lista = Object.entries(db.placar).sort((a, b) => b - a).slice(0, 10);
+        if (!lista.length) return reply('📊 Ranking vazio! Jogue *!quiz* ou *!matematica* para ganhar +10 pts.');
+        const txt = lista.map(([jid, pts], i) => `${i + 1}º ➣ @${jid.split('@').at(0)} — *${pts} pts*`).join('\n');
+        return sock.sendMessage(from, { text: `╭━━〔 🏆 *RANKING (META: 100 PTS)* 〕━━╮\n\n${txt}\n\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`, mentions: lista.map(x => x.at(0)) }, { quoted: msg });
+    }
+
+    if (cmd === 'ppt') {
