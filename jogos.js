@@ -29,7 +29,7 @@ function norm(t) {
     return String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('').trim();
 }
 function desenharTab(b) {
-    return `${b[0]} | ${b[1]} | ${b[2]}\n${b[3]} | ${b[4]} | ${b[5]}\n${b[6]} | ${b[7]} | ${b[8]}`;
+    return `${b} | ${b} | ${b}\n${b} | ${b} | ${b}\n${b} | ${b} | ${b}`;
 }
 
 function gerarDesafio(tipo) {
@@ -65,25 +65,25 @@ async function lancarRodada(sock, from) {
 }
 
 async function fimDeJogo100(sock, from, sender, respFinal) {
-    const idUser = String(sender || '').split('@')[0].split(':')[0];
+    const idUser = String(sender || '').split('@').split(':');
     if (!db.economia) db.economia = {};
     if (!db.placar) db.placar = {};
     db.economia[idUser] = (db.economia[idUser] || 0) + 1000;
     salvarDB();
-    const top = Object.entries(db.placar).sort((a, b) => b[1] - a[1])[0] || [sender, 100];
-    const topNum = top[0].split('@')[0].split(':')[0];
-    await sock.sendMessage(from, { text: `🏁🏆 *FIM DO JOGO — 100 PONTOS ATINGIDOS!* 🏆🏁\n\n👑 *VENCEDOR:* @${topNum} (*${top[1]} pontos*)\n💰 *Prêmio:* +1.000 Kz!${respFinal ? `\n✅ *Última resposta:* ${respFinal}` : ''}`, mentions: [...new Set([sender, top[0]])] }).catch(() => {});
+    const top = Object.entries(db.placar).sort((a, b) => b - a) || [sender, 100];
+    const topNum = top.split('@').split(':');
+    await sock.sendMessage(from, { text: `🏁🏆 *FIM DO JOGO — 100 PONTOS ATINGIDOS!* 🏆🏁\n\n👑 *VENCEDOR:* @${topNum} (*${top} pontos*)\n💰 *Prêmio:* +1.000 Kz!${respFinal ? `\n✅ *Última resposta:* ${respFinal}` : ''}`, mentions: [...new Set([sender, top])] }).catch(() => {});
 }
 
 function checarVitoriaVelha(b, s) {
-    return (b[0]===s&&b[1]===s&&b[2]===s)||(b[3]===s&&b[4]===s&&b[5]===s)||(b[6]===s&&b[7]===s&&b[8]===s)||
-           (b[0]===s&&b[3]===s&&b[6]===s)||(b[1]===s&&b[4]===s&&b[7]===s)||(b[2]===s&&b[5]===s&&b[8]===s)||
-           (b[0]===s&&b[4]===s&&b[8]===s)||(b[2]===s&&b[4]===s&&b[6]===s);
+    return (b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||
+           (b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||
+           (b===s&&b===s&&b===s)||(b===s&&b===s&&b===s);
 }
 
 async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) {
     if (!db.placar) db.placar = {};
-    const idUser = String(sender || '').split('@')[0].split(':')[0];
+    const idUser = String(sender || '').split('@').split(':');
 
     if (['quiz', 'matematica', 'charada', 'adivinha'].includes(cmd)) {
         if (torneios.has(from)) return reply('⚠️ Já existe um jogo ativo! Use *!resposta* ou *!parar*.');
@@ -132,18 +132,18 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
     if (cmd === 'velha') {
         const ctx = msg.message && msg.message.extendedTextMessage && msg.message.extendedTextMessage.contextInfo;
         const mencoes = (ctx && ctx.mentionedJid) || [];
-        const adv = mencoes[0] || (ctx && ctx.participant);
+        const adv = mencoes || (ctx && ctx.participant);
         if (!adv || adv === sender) return reply('Marque um adversário! Ex: *!velha @amigo*');
         const tab = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣'];
         partidasVelha.set(from, { p1: sender, p2: adv, vez: sender, tab });
-        return sock.sendMessage(from, { text: `⭕❌ *JOGO DA VELHA*\n❌ @${idUser} 🆚 ⭕ @${adv.split('@')[0]}\n\n${desenharTab(tab)}\n\n👉 *Vez de:* @${idUser} (digite *!jogar 5*)`, mentions: [sender, adv] }, { quoted: msg });
+        return sock.sendMessage(from, { text: `⭕❌ *JOGO DA VELHA*\n❌ @${idUser} 🆚 ⭕ @${adv.split('@')}\n\n${desenharTab(tab)}\n\n👉 *Vez de:* @${idUser} (digite *!jogar 5*)`, mentions: [sender, adv] }, { quoted: msg });
     }
 
     if (cmd === 'jogar') {
         const v = partidasVelha.get(from);
         if (!v) return reply('Comece com *!velha @amigo*');
         if (sender !== v.vez) return reply('⏳ Aguarde sua vez!');
-        const argPos = Array.isArray(partes) ? partes[0] : partes;
+        const argPos = Array.isArray(partes) ? partes : partes;
         const pos = parseInt(argPos, 10) - 1;
         if (isNaN(pos) || pos < 0 || pos > 8 || v.tab[pos] === '❌' || v.tab[pos] === '⭕') return reply('Escolha um número livre de *1 a 9*! Ex: *!jogar 5*');
         const simb = sender === v.p1 ? '❌' : '⭕';
@@ -164,17 +164,19 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
             return reply(`🤝 *EMPATE!*\n\n${desenharTab(v.tab)}`);
         }
         v.vez = sender === v.p1 ? v.p2 : v.p1;
-        return sock.sendMessage(from, { text: `⭕❌ *JOGO DA VELHA*\n\n${desenharTab(v.tab)}\n\n👉 *Vez de:* @${v.vez.split('@')[0]} (digite *!jogar 1..9*)`, mentions: [v.vez] }, { quoted: msg });
+        return sock.sendMessage(from, { text: `⭕❌ *JOGO DA VELHA*\n\n${desenharTab(v.tab)}\n\n👉 *Vez de:* @${v.vez.split('@')} (digite *!jogar 1..9*)`, mentions: [v.vez] }, { quoted: msg });
     }
 
     if (cmd === 'rank') {
-        const lista = Object.entries(db.placar).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        const lista = Object.entries(db.placar).sort((a, b) => b - a).slice(0, 10);
         if (!lista.length) return reply('📊 Ranking vazio! Jogue *!quiz* ou *!matematica* para ganhar +10 pts.');
-        const txt = lista.map(([jid, pts], i) => `${i + 1}º ➣ @${jid.split('@')[0]} — *${pts} pts*`).join('\n');
-        return sock.sendMessage(from, { text: `╭━━〔 🏆 *RANKING (META: 100 PTS)* 〕━━╮\n\n${txt}\n\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`, mentions: lista.map(x => x[0]) }, { quoted: msg });
+        const txt = lista.map(([jid, pts], i) => `${i + 1}º ➣ @${jid.split('@')} — *${pts} pts*`).join('\n');
+        return sock.sendMessage(from, { text: `╭━━〔 🏆 *RANKING (META: 100 PTS)* 〕━━╮\n\n${txt}\n\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`, mentions: lista.map(x => x) }, { quoted: msg });
     }
 
     if (cmd === 'ppt') {
-        const argPpt = Array.isArray(partes) ? partes[0] : partes;
+        const argPpt = Array.isArray(partes) ? partes : partes;
         const esc = norm(argPpt);
         const ops = ['pedra', 'papel', 'tesoura'];
+        if (!ops.includes(esc)) return reply('Use: *!ppt pedra*, *!ppt papel* ou *!ppt tesoura*');
+        const botEsc = ops[Math.floor(Math.random() * 3)];
