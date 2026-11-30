@@ -1,13 +1,13 @@
 const { db, salvarDB } = require('./database');
 
 const floodMap = new Map();
-const limparId = (j) => (j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
+const limparId = (j) => (j || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
 const listaPalavroes = [
     'caralho', 'krl', 'cona', 'puta', 'puto', 'fdp', 'filho da puta', 'filha da puta',
-    'foda', 'fodas', 'fodase', 'foda-se', 'foder', 'fuder', 'fudido', 'fodido',
-    'arrombado', 'arrombada', 'buceta', 'boceta', 'xoxota', 'pica', 'rola',
-    'viado', 'bicha', 'paneleiro', 'corno', 'corna', 'vagabunda', 'vagabundo',
+    'foda', 'fodas', 'fodase', 'foda-se', 'foder', 'fuder', 'fudido',
+    'arrombado', 'arrombada', 'buceta', 'boceta', 'xoxota', 'rola',
+    'viado', 'bicha', 'paneleiro', 'vagabunda', 'vagabundo',
     'desgracado', 'merda', 'bosta', 'cuzao', 'vsf', 'tnc', 'pqp', 'cabrao',
     'fuck', 'fucking', 'fucker', 'motherfucker', 'bitch', 'shit', 'bullshit',
     'asshole', 'dick', 'cock', 'pussy', 'cunt', 'whore', 'slut', 'bastard', 'wanker', 'stfu'
@@ -105,7 +105,7 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono, cfgRec
         if (m.viewOnceMessageV2?.message) m = m.viewOnceMessageV2.message;
 
         // 1. Anti-Sticker (apaga figurinha imediatamente)
-        if (cfg.antisticker && m.stickerMessage) {
+        if (cfg.antisticker && (m.stickerMessage || msg.message?.stickerMessage)) {
             await apagarMensagem(sock, msg, from, realSender);
             return true;
         }
@@ -120,14 +120,15 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono, cfgRec
             m.documentMessage?.fileName,
             m.extendedTextMessage?.title,
             m.extendedTextMessage?.description,
-            m.extendedTextMessage?.matchedText
+            m.extendedTextMessage?.matchedText,
+            m.extendedTextMessage?.canonicalUrl
         ].filter(Boolean).join(' ');
 
         const limpo = norm(textoCompleto);
         const palavras = limpo.split(/[^a-z0-9+]+/).filter(Boolean);
 
         // 2. Anti-Link (apaga link e remove o membro)
-        if (cfg.antilink && /(https?:\/\/|chat\.whatsapp\.com|wa\.me\/|t\.me\/|www\.|\.com\b|\.net\b|\.org\b|\.ao\b|\.br\b)/i.test(textoCompleto)) {
+        if (cfg.antilink && /(https?:\/\/|chat\.whatsapp\.com|wa\.me\/|t\.me\/|youtu\.be\/|www\.|\.com\b|\.net\b|\.org\b|\.ao\b|\.br\b|\.io\b|\.xyz\b)/i.test(textoCompleto)) {
             await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-LINK');
             return true;
         }
@@ -182,10 +183,10 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono, cfgRec
 
 async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) {
     const cfg = garantirCfg(from);
-    const alvo = mentionedJid.at(0) || ctx?.participant;
+    const alvo = mentionedJid[0] || ctx?.participant;
 
     const toggleAnti = async (chave, nome) => {
-        const st = (partes.at(0) || '').toLowerCase();
+        const st = ((partes && partes[0]) || argTexto || '').trim().toLowerCase();
         if (!['on', 'off'].includes(st)) return reply(`Use: *!${cmd} on* ou *!${cmd} off*`);
         cfg[chave] = (st === 'on');
         db.grupos[from] = cfg;
@@ -199,7 +200,7 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     if (cmd === 'antiflood') return toggleAnti('antiflood', 'ANTI-FLOOD');
     if (cmd === 'antisticker') return toggleAnti('antisticker', 'ANTI-STICKER');
     if (cmd === 'bemvindo') return toggleAnti('bemvindo', 'BOAS-VINDAS');
-    if (cmd === 'trancarcall') return toggleAnti('trancarcall', 'CHAMADA/SALA TRANCADA');
+    if (cmd === 'trancarcall' || cmd === 'anticall') return toggleAnti('trancarcall', 'ANTI-CALL / CHAMADA TRANCADA');
 
     if (cmd === 'ban' || cmd === 'kick') {
         if (!alvo) return reply('Marque ou responda a quem deseja banir! Ex: *!ban @user*');
@@ -226,5 +227,3 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
 
     if (cmd === 'rebaixar') {
         if (!alvo) return reply('Marque quem será rebaixado! Ex: *!rebaixar @user*');
-        const partAlvo = await obterParticipanteReal(sock, from, alvo);
-        const jidReb = partAlvo?.id || alvo;
