@@ -4,7 +4,7 @@ const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replac
 
 const listaPalavroes = ['caralho','krl','cona','puta','puto','fdp','filho da puta','filha da puta','foda','fodas','fodase','foda-se','foder','fuder','arrombado','arrombada','buceta','boceta','xoxota','rola','viado','bicha','paneleiro','vagabunda','vagabundo','desgracado','merda','bosta','cuzao','vsf','tnc','pqp','cabrao','fuck','fucking','fucker','motherfucker','bitch','shit','bullshit','asshole','dick','cock','pussy','cunt','whore','slut','bastard','wanker','stfu'];
 const listaAdulto18 = ['pornhub','xvideos','xnxx','onlyfans','redtube','youporn','xhamster','hentai','pornografia','porno','porn','nudes','nude','sexo','sex','xxx','+18','nsfw','putaria','boquete','blowjob','punheta','siririca','masturbacao','orgia','strip','erotico','transar','trepar','pelada','pelado','tesao'];
-const padroesLink = ['http://','https://','www.','://whatsapp.com','wa.me/','t.me/','youtu.be/','.com/','.net/','.org/','.ao/','.br/'];
+const padroesLink = ['http://','https://','www.','://whatsapp.com','wa.me/','t.me/','youtu.be/','instagram.com','tiktok.com','facebook.com','.com/','.net/','.org/','.ao/','.br/','.xyz'];
 
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('');
 
@@ -14,12 +14,22 @@ function garantirCfg(from) {
     return db.grupos[from];
 }
 
-async function obterParticipanteReal(sock, from, sender) {
+async function obterParticipanteReal(sock, from, sender, senderAlt) {
     try {
         const meta = await sock.groupMetadata(from);
-        const sNum = limparId(sender);
-        return meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].includes(sNum)) || null;
+        const ids = [limparId(sender), limparId(senderAlt)].filter(Boolean);
+        return meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && ids.includes(x))) || null;
     } catch { return null; }
+}
+
+function resolverJidExpulsao(partReal, sender, senderAlt) {
+    if (partReal) {
+        if (partReal.phoneNumber) return limparId(partReal.phoneNumber) + '@s.whatsapp.net';
+        if (partReal.id && partReal.id.endsWith('@s.whatsapp.net')) return partReal.id;
+        return partReal.id;
+    }
+    if (senderAlt && String(senderAlt).endsWith('@s.whatsapp.net')) return senderAlt;
+    return sender;
 }
 
 async function apagarMensagem(sock, msg, from, sender) {
@@ -27,39 +37,49 @@ async function apagarMensagem(sock, msg, from, sender) {
     catch { try { await sock.sendMessage(from, { delete: msg.key }); } catch {} }
 }
 
-async function punirInfrator(sock, msg, from, sender, partReal, motivo) {
+async function punirInfrator(sock, msg, from, sender, senderAlt, partReal, motivo) {
     await apagarMensagem(sock, msg, from, sender);
-    const jid = partReal?.id || sender;
+    const jid = resolverJidExpulsao(partReal, sender, senderAlt);
     try {
         await sock.groupParticipantsUpdate(from, [jid], 'remove');
         await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(jid)} foi *removido(a)* do grupo.`, mentions: [jid] });
     } catch {
+        try {
+            if (partReal?.id && partReal.id !== jid) {
+                await sock.groupParticipantsUpdate(from, [partReal.id], 'remove');
+                return await sock.sendMessage(from, { text: `🚨 *${motivo} ATIVADO!*\n🗑️ Mensagem apagada e @${limparId(partReal.id)} foi *removido(a)* do grupo.`, mentions: [partReal.id] });
+            }
+        } catch {}
         await sock.sendMessage(from, { text: `⚠️ *${motivo}:* Mensagem de @${limparId(jid)} apagada!`, mentions: [jid] });
     }
 }
 
 async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
     try {
-        if (!from || !from.endsWith('@g.us') || isDono || msg.key.fromMe) return false;
+        if (!from || !from.endsWith('@g.us') || isDono) return false;
         const cfg = garantirCfg(from);
         if (!cfg.antilink && !cfg.antipalavrao && !cfg.anti18 && !cfg.antisticker && !cfg.antiflood) return false;
-        const realSender = sender || msg.key.participant || msg.key.participantAlt || '';
-        const partReal = await obterParticipanteReal(sock, from, realSender);
+        const realSender = sender || msg.key.participant || '';
+        const senderAlt = msg.key.participantAlt || '';
+        const partReal = await obterParticipanteReal(sock, from, realSender, senderAlt);
         if (partReal && (partReal.admin === 'admin' || partReal.admin === 'superadmin')) return false;
+
         let m = msg.message || {};
         if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
         if (cfg.antisticker && (m.stickerMessage || msg.message?.stickerMessage)) { await apagarMensagem(sock, msg, from, realSender); return true; }
-        const textoCompleto = [texto, m.conversation, m.extendedTextMessage?.text, m.imageMessage?.caption, m.videoMessage?.caption, m.documentMessage?.caption, m.extendedTextMessage?.matchedText].filter(Boolean).join(' ');
+
+        const textoCompleto = [texto, m.conversation, m.extendedTextMessage?.text, m.imageMessage?.caption, m.videoMessage?.caption, m.documentMessage?.caption, m.extendedTextMessage?.matchedText, m.extendedTextMessage?.canonicalUrl].filter(Boolean).join(' ');
         const limpo = norm(textoCompleto);
-        const palavras = limpo.split(' ').map(w => w.replace(/[.,!?;:()]/g, '')).filter(Boolean);
-        if (cfg.antilink && padroesLink.some(lk => limpo.includes(lk))) { await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-LINK'); return true; }
-        if (cfg.antipalavrao && textoCompleto && listaPalavroes.some(p => (p.includes(' ') || p.includes('-')) ? limpo.includes(p) : palavras.includes(p))) { await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-PALAVRÃO'); return true; }
-        if (cfg.anti18 && (listaAdulto18.some(p => (p.includes(' ') || p.includes('+')) ? limpo.includes(p) : palavras.includes(p)) || msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2)) { await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI+18'); return true; }
+        const palavras = limpo.split(' ').map(w => w.replace(/[.,!?;:()\[\]"']/g, '')).filter(Boolean);
+
+        if (cfg.antilink && padroesLink.some(lk => limpo.includes(lk))) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI-LINK'); return true; }
+        if (cfg.antipalavrao && textoCompleto && listaPalavroes.some(p => (p.includes(' ') || p.includes('-')) ? limpo.includes(p) : palavras.includes(p))) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI-PALAVRÃO'); return true; }
+        if (cfg.anti18 && (listaAdulto18.some(p => (p.includes(' ') || p.includes('+')) ? limpo.includes(p) : palavras.includes(p)) || msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2)) { await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI+18'); return true; }
         if (cfg.antiflood) {
             const chave = `${from}_${limparId(realSender)}`, agora = Date.now();
             const reg = (floodMap.get(chave) || []).filter(t => agora - t < 5000);
             reg.push(agora); floodMap.set(chave, reg);
-            if (reg.length >= 5) { floodMap.delete(chave); await punirInfrator(sock, msg, from, realSender, partReal, 'ANTI-FLOOD'); return true; }
+            if (reg.length >= 5) { floodMap.delete(chave); await punirInfrator(sock, msg, from, realSender, senderAlt, partReal, 'ANTI-FLOOD'); return true; }
         }
         return false;
     } catch { return false; }
@@ -68,6 +88,7 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
 async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) {
     const cfg = garantirCfg(from);
     const alvo = (Array.isArray(mentionedJid) ? mentionedJid.at(0) : null) || ctx?.participant;
+
     if (['antilink','antipalavrao','anti+18','anti18','antiflood','antisticker','bemvindo','trancarcall','anticall'].includes(cmd)) {
         const st = ((Array.isArray(partes) ? partes.at(0) : '') || argTexto || '').trim().toLowerCase();
         if (!['on','off'].includes(st)) return reply(`Use: *!${cmd} on* ou *!${cmd} off*`);
@@ -75,32 +96,42 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         cfg[mapa[cmd]] = (st === 'on'); db.grupos[from] = cfg; salvarDB();
         return reply(`🛡️ *${cmd.toUpperCase()}:* ${st === 'on' ? '✅ ATIVADO' : '❌ DESATIVADO'}`);
     }
-    if (cmd === 'ban' || cmd === 'kick') { if (!alvo) return reply('Marque alguém!'); const jid = (await obterParticipanteReal(sock, from, alvo))?.id || alvo; await sock.groupParticipantsUpdate(from, [jid], 'remove'); return sock.sendMessage(from, { text: `🔨 @${limparId(jid)} removido(a)!`, mentions: [jid] }); }
-    if (cmd === 'add') { const num = limparId(argTexto); if (!num) return reply('Ex: *!add 244923456789*'); await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add'); return reply(`✅ Convite enviado para *+${num}*.`); }
-    if (cmd === 'promover') { if (!alvo) return reply('Marque alguém!'); const jid = (await obterParticipanteReal(sock, from, alvo))?.id || alvo; await sock.groupParticipantsUpdate(from, [jid], 'promote'); return sock.sendMessage(from, { text: `👑 @${limparId(jid)} agora é ADM!`, mentions: [jid] }); }
-    if (cmd === 'rebaixar') { if (!alvo) return reply('Marque alguém!'); const jid = (await obterParticipanteReal(sock, from, alvo))?.id || alvo; await sock.groupParticipantsUpdate(from, [jid], 'demote'); return sock.sendMessage(from, { text: `📉 @${limparId(jid)} rebaixado.`, mentions: [jid] }); }
-    if (cmd === 'apagar' || cmd === 'del') { if (!ctx?.stanzaId) return reply('Responda à mensagem com *!apagar*'); await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: ctx.stanzaId, participant: ctx.participant } }); return true; }
-    if (cmd === 'abrir') { await sock.groupSettingUpdate(from, 'not_announcement'); return reply('🔓 *GRUPO ABERTO!*'); }
-    if (cmd === 'fechar') { await sock.groupSettingUpdate(from, 'announcement'); return reply('🔒 *GRUPO FECHADO!*'); }
-    if (cmd === 'todos' || cmd === 'tagall') {
-        const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id);
-        const listaVertical = ids.map(j => `➣ @${limparId(j)}`).join('\n');
-        return sock.sendMessage(from, { text: `📢 *CHAMADA GERAL:* ${argTexto || 'Atenção todos!'}\n\n${listaVertical}`, mentions: ids }, { quoted: msg });
-    }
-    if (cmd === 'marcar') {
-        const m = await sock.groupMetadata(from), ids = m.participants.filter(u => !u.admin).map(u => u.id);
-        const listaVertical = ids.map(j => `➣ @${limparId(j)}`).join('\n');
-        return sock.sendMessage(from, { text: `📣 *AVISO AOS MEMBROS:* ${argTexto || 'Atenção!'}\n\n${listaVertical}`, mentions: ids }, { quoted: msg });
-    }
-    if (cmd === 'linkgp') return reply(`🔗 https://://whatsapp.com/${await sock.groupInviteCode(from)}`);
-    if (cmd === 'resetlink') { await sock.groupRevokeInvite(from); return reply('🔄 *Link redefinido!*'); }
-    if (cmd === 'regras') { const m = await sock.groupMetadata(from); return reply(`📜 *REGRAS:*\n\n${m.desc || 'Sem regras.'}`); }
-    if (cmd === 'infogrupo') { const m = await sock.groupMetadata(from); return reply(`ℹ️ *TELEMETRIA:*\n➣ *Grupo:* ${m.subject}\n➣ *Anti-Link:* ${cfg.antilink ? 'ON' : 'OFF'}\n➣ *Anti-Palavrão:* ${cfg.antipalavrao ? 'ON' : 'OFF'}\n➣ *Anti+18:* ${cfg.anti18 ? 'ON' : 'OFF'}\n➣ *Anti-Sticker:* ${cfg.antisticker ? 'ON' : 'OFF'}\n➣ *Anti-Call:* ${cfg.trancarcall ? 'ON' : 'OFF'}`); }
-    if (cmd === 'setbemvindo') { cfg.textoBemVindo = argTexto; salvarDB(); return reply('✅ Boas-vindas atualizado!'); }
-    if (cmd === 'setdespedida') { cfg.textoDespedida = argTexto; salvarDB(); return reply('✅ Despedida atualizada!'); }
-    if (cmd === 'setpromover') { cfg.textoPromover = argTexto; salvarDB(); return reply('✅ Promoção atualizada!'); }
-    if (cmd === 'setrebaixar') { cfg.textoRebaixar = argTexto; salvarDB(); return reply('✅ Rebaixamento atualizado!'); }
-    return null;
-}
 
-module.exports = { executarGrupo, verificarModeracao };
+    if (cmd === 'mutar' || cmd === 'mute') {
+        const mins = Math.max(1, parseInt(Array.isArray(partes) ? partes.at(0) : argTexto, 10) || 5);
+        await sock.groupSettingUpdate(from, 'announcement');
+        await reply(`🔇 *GRUPO MUTADO POR ${mins} MINUTO(S)!*\nApenas Administradores podem falar até o tempo acabar.`);
+        setTimeout(async () => {
+            try {
+                await sock.groupSettingUpdate(from, 'not_announcement');
+                await sock.sendMessage(from, { text: '🔊 *TEMPO ESGOTADO!* O grupo foi reaberto automaticamente.' });
+            } catch {}
+        }, mins * 60000);
+        return true;
+    }
+
+    if (cmd === 'bc') {
+        if (!argTexto) return reply('Digite o comunicado! Ex: *!bc Reunião hoje às 20h!*');
+        const m = await sock.groupMetadata(from);
+        const ids = m.participants.map(u => u.id);
+        return sock.sendMessage(from, { text: `╭━━〔 📢 *COMUNICADO OFICIAL* 〕━━╮\n\n${argTexto}\n\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`, mentions: ids }, { quoted: msg });
+    }
+
+    if (cmd === 'warn' || cmd === 'advertir') {
+        if (!alvo) return reply('Marque ou responda a quem deseja advertir! Ex: *!warn @user*');
+        const part = await obterParticipanteReal(sock, from, alvo, '');
+        const jid = resolverJidExpulsao(part, alvo, '');
+        if (!db.warns) db.warns = {};
+        const key = `${from}_${limparId(jid)}`;
+        db.warns[key] = (db.warns[key] || 0) + 1;
+        salvarDB();
+        if (db.warns[key] >= 3) {
+            db.warns[key] = 0; salvarDB();
+            await sock.groupParticipantsUpdate(from, [jid], 'remove');
+            return sock.sendMessage(from, { text: `🚨 *3/3 ADVERTÊNCIAS!* @${limparId(jid)} foi removido(a) do grupo!`, mentions: [jid] });
+        }
+        return sock.sendMessage(from, { text: `⚠️ *ADVERTÊNCIA (${db.warns[key]}/3)* aplicada em @${limparId(jid)}!`, mentions: [jid] }, { quoted: msg });
+    }
+
+    if (cmd === 'ban' || cmd === 'kick') { if (!alvo) return reply('Marque alguém!'); const part = await obterParticipanteReal(sock, from, alvo, ''); const jid = resolverJidExpulsao(part, alvo, ''); await sock.groupParticipantsUpdate(from, [jid], 'remove'); return sock.sendMessage(from, { text: `🔨 @${limparId(jid)} removido(a)!`, mentions: [jid] }); }
+    if (cmd === 'add') { const num = limparId(argTexto); if (!num) return reply('Ex: *!add 244923456789*'); await sock.groupParticipantsUpdate(from, [`${num}@s.whatsapp.net`], 'add'); return reply(`✅ Convite enviado para *+${num}*.`); }
