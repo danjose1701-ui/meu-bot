@@ -164,7 +164,7 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         return sock.sendMessage(from, { text: `👑 @${limparId(jidProm)} agora é ADM!`, mentions: [jidProm] });
     }
     if (cmd === 'rebaixar')
-    {
+    }
         if (!alvo) return reply('Ex: *!rebaixar @user*');
         const jidReb = (await obterParticipanteReal(sock, from, alvo))?.id || alvo;
         await sock.groupParticipantsUpdate(from, [jidReb], 'demote');
