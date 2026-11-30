@@ -177,6 +177,8 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
     if (cmd === 'ppt') {
         const argPpt = Array.isArray(partes) ? partes : partes;
         const esc = norm(argPpt);
-        const ops = ['pedra', 'papel', 'tesoura'];
-        if (!ops.includes(esc)) return reply('Use: *!ppt pedra*, *!ppt papel* ou *!ppt tesoura*');
-        const botEsc = ops[Math.floor(Math.random() * 3)];
+           return null;
+}
+
+module.exports = { gerenciarJogos };
+
