@@ -54,17 +54,22 @@ async function responderComando(sock, msg) {
             ''
         ).trim();
 
-        const sender = isGrupo ? (msg.key.participant || from) : from;
+        const sender = isGrupo ? (msg.key.participant || msg.key.participantAlt || from) : from;
         const senderNum = limparId(sender);
+        const senderAltNum = limparId(msg.key.participantAlt || '');
         const botNum = limparId(sock.user?.id || '');
         const botLid = limparId(sock.user?.lid || '');
 
+        if (botNum) donosLids.add(botNum);
+        if (botLid) donosLids.add(botLid);
         if (msg.key.fromMe && senderNum) donosLids.add(senderNum);
-        const isDono = Boolean(msg.key.fromMe) || configBot.donos.includes(senderNum) || donosLids.has(senderNum);
+
+        const idsSender = [senderNum, senderAltNum].filter(Boolean);
+        const isDono = Boolean(msg.key.fromMe) || idsSender.some(id => configBot.donos.includes(id) || donosLids.has(id));
 
         const cfgGrupo = isGrupo ? getCfg(from) : null;
 
-        // Só aplica moderação automática se o grupo estiver ATIVADO pelo Hospedeiro (!ligabot)
+        // Moderação automática (só atua se o grupo estiver ativo com !ligabot)
         if (isGrupo && cfgGrupo.ativo && typeof verificarModeracao === 'function') {
             const bloqueado = await verificarModeracao(sock, msg, from, texto, sender, isDono, cfgGrupo);
             if (bloqueado) return;
@@ -83,24 +88,25 @@ async function responderComando(sock, msg) {
         const mentionedJid = ctx?.mentionedJid || [];
         const reply = (txt) => sock.sendMessage(from, { text: txt }, { quoted: msg });
 
-        // Comandos do Hospedeiro para ativar/desativar o bot no grupo (!ligabot / !desligabot)
+        // Ativar / Desativar o bot no grupo (!ligabot / !desligabot)
         if (cmd === 'ligabot' && isGrupo) {
-            if (!isDono) return;
+            if (!isDono) return reply('👑 Apenas o *Hospedeiro / Dono* pode usar *!ligabot*.');
+            if (senderNum) donosLids.add(senderNum);
             cfgGrupo.ativo = true;
             salvarDB();
             sock.sendMessage(from, { react: { text: '✅', key: msg.key } }).catch(() => {});
-            return reply('⚡ *NEXUS BOT ATIVADO NESTE GRUPO!*\nO bot agora está autorizado pelo Hospedeiro a operar aqui (desde que tenha cargo de Administrador).');
+            return reply('⚡ *NEXUS BOT ATIVADO NESTE GRUPO!*\nO bot agora está operando aqui (certifique-se de que o bot seja Administrador do grupo).');
         }
 
         if (cmd === 'desligabot' && isGrupo) {
-            if (!isDono) return;
+            if (!isDono) return reply('👑 Apenas o *Hospedeiro / Dono* pode usar *!desligabot*.');
             cfgGrupo.ativo = false;
             salvarDB();
             sock.sendMessage(from, { react: { text: '🛑', key: msg.key } }).catch(() => {});
             return reply('🛑 *NEXUS BOT DESATIVADO NESTE GRUPO!*\nO bot parou de operar aqui até ser ativado novamente com *!ligabot*.');
         }
 
-        // TRAVA ABSOLUTA: Nos grupos, o bot NÃO opera se não foi ativado com !ligabot (exceto !ativargp pelo Dono)
+        // TRAVA ABSOLUTA: Nos grupos, o bot NÃO opera se não foi ativado com !ligabot
         if (isGrupo && !cfgGrupo.ativo && !(isDono && cmd === 'ativargp')) {
             return;
         }
@@ -108,11 +114,10 @@ async function responderComando(sock, msg) {
         // Reação automática com emoji correspondente ao comando
         sock.sendMessage(from, { react: { text: obterEmojiReacao(cmd), key: msg.key } }).catch(() => {});
 
-        // Privacidade do Grupo (Dono/Hospedeiro)
         if (cmd === 'privacidade') {
             if (!isDono) return reply('👑 Apenas o *Hospedeiro / Dono* pode alterar a privacidade.');
             const modo = (partes.at(0) || '').toLowerCase();
-            if (!['on', 'off'].includes(modo)) return reply(`Use: *${p}privacidade on* (bloqueia membros neste grupo — só o Hospedeiro usa) ou *${p}privacidade off* (libera comandos públicos aos membros).`);
+            if (!['on', 'off'].includes(modo)) return reply(`Use: *${p}privacidade on* (só o Hospedeiro usa neste grupo) ou *${p}privacidade off* (libera comandos públicos aos membros).`);
             if (isGrupo) {
                 cfgGrupo.privacidadeOn = (modo === 'on');
                 salvarDB();
@@ -130,14 +135,13 @@ async function responderComando(sock, msg) {
 
             try {
                 const meta = await sock.groupMetadata(from);
-                const partUser = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].includes(senderNum));
+                const partUser = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && idsSender.includes(x)));
                 isAdmin = Boolean(partUser && (partUser.admin === 'admin' || partUser.admin === 'superadmin'));
 
                 const partBot = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && (x === botNum || x === botLid)));
                 isBotAdmin = Boolean(partBot && (partBot.admin === 'admin' || partBot.admin === 'superadmin'));
             } catch {}
 
-            // O bot só responde nos grupos se for ADM (exceto para o Hospedeiro/Dono)
             if (!isBotAdmin && !isDono) return;
         }
 
