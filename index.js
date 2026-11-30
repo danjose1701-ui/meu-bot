@@ -1,11 +1,38 @@
-require("http").createServer((req, res) => res.end("Bot Online!")).listen(process.env.PORT || 3000);
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const fs = require('fs');
+const http = require('http');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
-const qrcode = require('qrcode-terminal');
 const { responderComando, getCfg } = require('./comandos');
 const { gerarImagemMenu } = require('./config');
 const { quizEnquetes } = require('./extras');
 const { db, salvarDB } = require('./database');
+
+let qrAtual = '';
+let statusTexto = '⏳ Iniciando servidor... Atualize a página em 5s.';
+
+http.createServer((req, res) => {
+    if (req.url === '/creds.json') {
+        if (fs.existsSync('./sessao/creds.json')) {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="creds.json"' });
+            return res.end(fs.readFileSync('./sessao/creds.json'));
+        }
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Ainda nao conectado. Escaneie o QR Code primeiro.');
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.url === '/reset') {
+        fs.rmSync('./sessao', { recursive: true, force: true });
+        qrAtual = '';
+        res.end('<body style="background:#111;color:#ff0;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Gerando QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
+        setTimeout(() => process.exit(0), 500);
+        return;
+    }
+    if (qrAtual) {
+        res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><script src="https://cloudflare.com"></script></head><body style="background:#111;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>📲 Escaneie o QR Code no WhatsApp</h2><div id="qr" style="background:#fff;padding:16px;display:inline-block;border-radius:12px;margin:20px auto"></div><p>Atualize (F5) se expirar.</p><script>new QRCode(document.getElementById("qr"),{text:${JSON.stringify(qrAtual)},width:280,height:280});</script></body></html>`);
+    } else {
+        res.end(`<body style="background:#111;color:#0f0;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="margin-top:25px"><a href="/creds.json" style="color:#00d4ff;font-size:18px">📥 Baixar arquivo creds.json (Backup da Sessão)</a></p><p style="margin-top:20px"><a href="/reset" style="color:#ff5555">Gerar novo QR Code</a></p></body>`);
+    }
+}).listen(process.env.PORT || 10000);
 
 async function obterFotoUser(sock, jid) {
     try {
@@ -23,8 +50,12 @@ async function iniciar() {
         version,
         logger: pino({ level: 'silent' }),
         auth: state,
+        browser: Browsers.macOS('Desktop'),
         printQRInTerminal: false,
         syncFullHistory: false,
+        connectTimeoutMs: 60000,
+        defaultQueryTimeoutMs: 0,
+        keepAliveIntervalMs: 25000,
         markOnlineOnConnect: true
     });
 
@@ -33,14 +64,21 @@ async function iniciar() {
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
-            console.log('\n📲 Escaneie o QR Code no WhatsApp:\n');
-            qrcode.generate(qr, { small: true });
+            qrAtual = qr;
+            statusTexto = '📲 QR Code aguardando leitura...';
+            console.log('📲 Novo QR Code gerado!');
         }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            if (code !== DisconnectReason.loggedOut) iniciar();
+            statusTexto = `⚠️ Desconectado (${code || 'rede'}). Reconectando...`;
+            if (code === DisconnectReason.loggedOut) {
+                fs.rmSync('./sessao', { recursive: true, force: true });
+            }
+            setTimeout(() => iniciar(), 3000);
         } else if (connection === 'open') {
-            console.log('✅ Bot do Utilizador online e pronto!');
+            qrAtual = '';
+            statusTexto = '✅ Bot Online e Conectado no WhatsApp!';
+            console.log('✅ Bot conectado com sucesso!');
         }
     });
 
@@ -52,7 +90,6 @@ async function iniciar() {
                 const userJid = typeof p === 'string' ? p : (p.id || p.jid || p.phoneNumber || '');
                 if (!userJid) continue;
                 const num = userJid.split('@').at(0).split(':').at(0);
-
                 if (action === 'remove' && cfg.trancarcall && (!author || author === userJid)) {
                     try {
                         await sock.groupParticipantsUpdate(id, [userJid], 'add');
@@ -60,7 +97,6 @@ async function iniciar() {
                         continue;
                     } catch {}
                 }
-
                 const foto = await obterFotoUser(sock, userJid);
                 if (action === 'add' && cfg.bemvindo) {
                     await sock.sendMessage(id, { image: foto, caption: cfg.textoBemVindo.replace(/@user/gi, '@' + num), mentions: [userJid] });
@@ -87,7 +123,7 @@ async function iniciar() {
                         qz.resolvida = true;
                         db.placar[voter] = (db.placar[voter] || 0) + 10;
                         salvarDB();
-                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} clicou e ganhou *+10 pontos*!\n✅ *Resposta certa:* ${qz.opcaoCerta}`, mentions: [voter] });
+                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} clicou e ganhou *+10 pontos*!\n✅ *Certa:* ${qz.opcaoCerta}`, mentions: [voter] });
                     }
                 }
             }
@@ -103,4 +139,3 @@ async function iniciar() {
 }
 
 iniciar();
-
