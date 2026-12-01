@@ -1,51 +1,6 @@
 const { db, salvarDB } = require('./database');
+const { emojisMM, bancoQuiz, charadas } = require('./banco_jogos');
 const salas = new Map(), velhas = new Map();
-
-const emojisMM = [
-    { e: '🔥', n: ['fogo','chama'] }, { e: '⚡', n: ['raio','relampago'] }, { e: '💀', n: ['caveira'] }, { e: '🎯', n: ['alvo'] },
-    { e: '💣', n: ['bomba'] }, { e: '👑', n: ['coroa'] }, { e: '🐉', n: ['dragao'] }, { e: '🦁', n: ['leao'] },
-    { e: '🚀', n: ['foguete'] }, { e: '💎', n: ['diamante'] }, { e: '🎲', n: ['dado'] }, { e: '🏆', n: ['trofeu'] },
-    { e: '🐺', n: ['lobo'] }, { e: '🐍', n: ['cobra'] }, { e: '🦅', n: ['aguia'] }, { e: '🍎', n: ['maca'] },
-    { e: '🍌', n: ['banana'] }, { e: '⚽', n: ['bola','futebol'] }, { e: '🔑', n: ['chave'] }, { e: '👻', n: ['fantasma'] },
-    { e: '🤖', n: ['robo'] }, { e: '🦈', n: ['tubarao'] }, { e: '🦋', n: ['borboleta'] }, { e: '🌋', n: ['vulcao'] },
-    { e: '🌵', n: ['cacto'] }, { e: '🐢', n: ['tartaruga'] }, { e: '⏰', n: ['relogio'] }, { e: '🐯', n: ['tigre'] },
-    { e: '🐘', n: ['elefante'] }, { e: '🦒', n: ['girafa'] }, { e: '🦓', n: ['zebra'] }, { e: '🐊', n: ['crocodilo','jacare'] },
-    { e: '🐬', n: ['golfinho'] }, { e: '🐙', n: ['polvo'] }, { e: '🐝', n: ['abelha'] }, { e: '🕷️', n: ['aranha'] },
-    { e: '🦂', n: ['escorpiao'] }, { e: '🦄', n: ['unicornio'] }, { e: '🐧', n: ['pinguim'] }, { e: '🦉', n: ['coruja'] },
-    { e: '🍉', n: ['melancia'] }, { e: '🍓', n: ['morango'] }, { e: '🍍', n: ['abacaxi','ananas'] }, { e: '🍕', n: ['pizza'] },
-    { e: '🍔', n: ['hamburguer'] }, { e: '🎸', n: ['guitarra','violao'] }, { e: '🎧', n: ['fone'] }, { e: '📸', n: ['camera'] },
-    { e: '💡', n: ['lampada'] }, { e: '🧲', n: ['ima'] }, { e: '⚓', n: ['ancora'] }, { e: '✈️', n: ['aviao'] },
-    { e: '🚁', n: ['helicoptero'] }, { e: '🚗', n: ['carro'] }, { e: '🚲', n: ['bicicleta'] }, { e: '🛸', n: ['ovni'] },
-    { e: '🌈', n: ['arco-iris','arco iris'] }, { e: '❄️', n: ['neve','gelo'] }, { e: '☀️', n: ['sol'] }, { e: '🌙', n: ['lua'] }
-];
-
-const bancoQuiz = [
-    { p: 'Capital de Angola?', op: ['Benguela', 'Luanda', 'Huambo', 'Lobito'], c: 1 },
-    { p: 'Maior planeta do Sistema Solar?', op: ['Marte', 'Saturno', 'Júpiter', 'Terra'], c: 2 },
-    { p: 'Moeda oficial de Angola?', op: ['Euro', 'Metical', 'Real', 'Kwanza'], c: 3 },
-    { p: 'Segundos em 1 hora?', op: ['3600', '1800', '600', '7200'], c: 0 },
-    { p: 'Maior oceano da Terra?', op: ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], c: 2 },
-    { p: 'Quem pintou a Mona Lisa?', op: ['Picasso', 'Van Gogh', 'Michelangelo', 'Leonardo da Vinci'], c: 3 },
-    { p: 'Animal terrestre mais rápido?', op: ['Guepardo', 'Leão', 'Cavalo', 'Antílope'], c: 0 },
-    { p: 'Em que continente fica o Egito?', op: ['Ásia', 'África', 'Europa', 'América'], c: 1 },
-    { p: 'Gás mais abundante na atmosfera?', op: ['Oxigênio', 'Carbônico', 'Nitrogênio', 'Hélio'], c: 2 },
-    { p: 'Quantos lados tem um hexágono?', op: ['5', '7', '8', '6'], c: 3 },
-    { p: 'Rio mais extenso de África?', op: ['Rio Nilo', 'Rio Congo', 'Rio Kwanza', 'Rio Zambeze'], c: 0 },
-    { p: 'País com mais Copas do Mundo?', op: ['Alemanha', 'Brasil', 'Argentina', 'Itália'], c: 1 },
-    { p: 'Dias em um ano bissexto?', op: ['364', '365', '367', '366'], c: 3 },
-    { p: 'Montanha mais alta do mundo?', op: ['Monte Everest', 'Kilimanjaro', 'Monte Branco', 'Aconcágua'], c: 0 },
-    { p: 'Órgão que bombeia sangue?', op: ['Pulmão', 'Coração', 'Fígado', 'Rim'], c: 1 },
-    { p: 'Ano da independência de Angola?', op: ['1970', '1980', '1965', '1975'], c: 3 },
-    { p: 'Menor país do mundo?', op: ['Vaticano', 'Mônaco', 'San Marino', 'Malta'], c: 0 },
-    { p: 'Planetas no Sistema Solar?', op: ['7', '8', '9', '10'], c: 1 },
-    { p: 'Província das Quedas de Kalandula?', op: ['Huíla', 'Malanje', 'Cabinda', 'Uíge'], c: 1 },
-    { p: 'Jogadores por time em campo?', op: ['9', '10', '11', '12'], c: 2 }
-];
-
-const charadas = [
-    { p: 'Cai em pé e corre deitado?', r: 'chuva' }, { p: 'Tem dentes mas não morde?', r: 'pente' },
-    { p: 'Quanto mais se tira, maior fica?', r: 'buraco' }, { p: 'Tem capa mas não lê?', r: 'livro' }
-];
 
 const numId = (j) => String(j || '').split('@').at(0).split(':').at(0);
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('').trim();
@@ -93,3 +48,19 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         const ctx = msg.message?.extendedTextMessage?.contextInfo, alvo = ctx?.mentionedJid?.at(0) || ctx?.participant;
         if (!alvo || !s.jogadores.has(alvo) || s.jogadores.get(alvo) <= 0 || alvo === sender) return reply('Marque um oponente vivo!');
         const v = s.jogadores.get(alvo) - 1; s.jogadores.set(alvo, v); s.atirador = null; db.placar[sender] = (db.placar[sender]||0)+10; salvarDB(); const pts = db.placar[sender];
+        await sock.sendMessage(from, { text: `💥 @${idU} atacou @${numId(alvo)} (${v>0?'❤️'.repeat(v):'ELIMINADO 💀'})! *+10 pts* (*${pts}/100*)`, mentions: [sender, alvo] });
+        if (pts >= 100) { salas.delete(from); return sock.sendMessage(from, { text: `🏆 @${idU} atingiu *100 PTS*!`, mentions: [sender] }); }
+        const vivos = [...s.jogadores.entries()].filter(([, x]) => x > 0);
+        if (vivos.length <= 1) { const c = vivos.at(0)?.at(0) || sender; salas.delete(from); return sock.sendMessage(from, { text: `👑 *VENCEDOR:* @${numId(c)}!`, mentions: [c] }); }
+        setTimeout(() => enviarRodada(sock, from), 2500); return true;
+    }
+    if (cmd === 'velha') { const ctx = msg.message?.extendedTextMessage?.contextInfo, adv = ctx?.mentionedJid?.at(0) || ctx?.participant; if (!adv || adv === sender) return reply('Ex: *!velha @amigo*'); const tab = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣']; velhas.set(from, { p1: sender, p2: adv, vez: sender, tab }); return sock.sendMessage(from, { text: `⭕❌ *VELHA*\n\n${tabTxt(tab)}\n\n👉 Vez: @${idU} (*!jogar 5*)`, mentions: [sender, adv] }); }
+    if (cmd === 'jogar') { const v = velhas.get(from); if (!v || sender !== v.vez) return reply('Aguarde sua vez!'); const pos = parseInt(argTexto, 10) - 1; if (isNaN(pos) || pos < 0 || pos > 8 || v.tab[pos] === '❌' || v.tab[pos] === '⭕') return reply('1 a 9 livre!'); const s = sender === v.p1 ? '❌' : '⭕'; v.tab[pos] = s; if (winVelha(v.tab, s)) { velhas.delete(from); db.placar[sender] = (db.placar[sender]||0)+10; salvarDB(); return sock.sendMessage(from, { text: `🎉 @${idU} VENCEU (*+10 pts*)!\n\n${tabTxt(v.tab)}`, mentions: [sender] }); } if (!v.tab.some(c => c !== '❌' && c !== '⭕')) { velhas.delete(from); return reply(`🤝 EMPATE!\n\n${tabTxt(v.tab)}`); } v.vez = sender === v.p1 ? v.p2 : v.p1; return sock.sendMessage(from, { text: `⭕❌ *VELHA*\n\n${tabTxt(v.tab)}\n\n👉 Vez: @${numId(v.vez)}`, mentions: [v.vez] }); }
+    if (cmd === 'rank') { const l = Object.entries(db.placar).sort((a, b) => b.at(1) - a.at(1)).slice(0, 10); return l.length ? sock.sendMessage(from, { text: `🏆 *RANKING*\n\n${l.map(([j, p], i) => `${i+1}º ➣ @${numId(j)} — *${p} pts*`).join('\n')}`, mentions: l.map(x => x.at(0)) }) : reply('📊 Ranking vazio!'); }
+    if (cmd === 'parar') { if (!isAdmin && !isDono) return reply('🛡️ Apenas Admins ou Dono.'); if (salas.has(from)) { clearTimeout(salas.get(from).timer); salas.delete(from); } velhas.delete(from); return reply('🛑 Encerrado!'); }
+    if (cmd === 'dado') return reply(`🎲 Dado: *${Math.floor(Math.random()*6)+1}*`);
+    if (cmd === 'moeda') return reply(`🪙 Moeda: *${Math.random()<0.5?'CARA':'COROA'}*`);
+    return null;
+}
+
+module.exports = { gerenciarJogos };
