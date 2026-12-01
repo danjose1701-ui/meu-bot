@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const pino = require('pino');
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, useMultiFileAuthState, Browsers } = require('@whiskeysockets/baileys');
 const { responderComando, getCfg } = require('./comandos');
 require('./database');
 
@@ -17,20 +17,18 @@ http.createServer(async (req, res) => {
         const img = await QRCode.toDataURL(qrAtual);
         return res.end(`<html><head><meta http-equiv="refresh" content="15"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code</h2><img src="${img}" style="width:280px;background:#fff;padding:10px;border-radius:12px"/><p>${statusBot}</p></body></html>`);
     }
-    return res.end(`<html><head><meta http-equiv="refresh" content="10"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
+    return res.end(`<html><head><meta http-equiv="refresh" content="5"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
 }).listen(PORT, () => console.log(`Servidor HTTP na porta ${PORT}`));
 
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
-    const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
-        version,
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: ['Ubuntu', 'Chrome', '20.0.04'],
+        browser: Browsers.macOS('Desktop'),
         syncFullHistory: false,
         markOnlineOnConnect: false
     });
@@ -38,17 +36,26 @@ async function iniciarBot() {
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-        if (qr) { qrAtual = qr; statusBot = 'Aguardando leitura do QR Code...'; }
-        if (connection === 'open') { qrAtual = null; statusBot = '✅ Bot Online e Blindado 24/7!'; console.log('✅ Bot conectado!'); }
+        if (qr) {
+            qrAtual = qr;
+            statusBot = 'Aguardando leitura do QR Code...';
+            console.log('QR Code pronto na tela!');
+        }
+        if (connection === 'open') {
+            qrAtual = null;
+            statusBot = '✅ Bot Online e Blindado 24/7!';
+            console.log('✅ Bot conectado!');
+        }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            if (code === DisconnectReason.loggedOut || code === 401 || code === 405) {
-                statusBot = 'Gerando novo QR Code...';
+            console.log('Fechado:', code);
+            if ((code === DisconnectReason.loggedOut || code === 401 || code === 405) && state.creds?.registered) {
                 fs.rmSync('./sessao_bot', { recursive: true, force: true });
+                statusBot = 'Sessão limpa. Reiniciando...';
                 setTimeout(iniciarBot, 2000);
             } else {
-                statusBot = `Reconectando... (${code || 'rede'})`;
-                setTimeout(iniciarBot, 4000);
+                statusBot = `Conectando ao WhatsApp... (${code || 'aguarde'})`;
+                setTimeout(iniciarBot, 3000);
             }
         }
     });
