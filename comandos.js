@@ -15,7 +15,7 @@ const limparId = (jid) => String(jid || '').split('@').at(0).split(':').at(0).re
 async function getMetaRapida(sock, from) {
     const agora = Date.now();
     const item = cacheMeta.get(from);
-    if (item && agora - item.ts < 120000) return item.data;
+    if (item && agora - item.ts < 60000) return item.data;
     const data = await sock.groupMetadata(from);
     cacheMeta.set(from, { data, ts: agora });
     return data;
@@ -49,11 +49,12 @@ function obterEmojiReacao(cmd) {
 }
 
 async function responderComando(sock, msg) {
-    try {
-        const from = msg.key.remoteJid || '';
-        if (!from || from === 'status@broadcast') return;
-        const isGrupo = from.endsWith('@g.us');
+    const from = msg.key.remoteJid || '';
+    if (!from || from === 'status@broadcast') return;
+    const reply = (txt) => sock.sendMessage(from, { text: txt }, { quoted: msg });
 
+    try {
+        const isGrupo = from.endsWith('@g.us');
         const { m, texto } = extrairConteudoMsg(msg);
         const sender = isGrupo ? (msg.key.participant || msg.key.participantAlt || from) : from;
         const senderNum = limparId(sender);
@@ -67,7 +68,6 @@ async function responderComando(sock, msg) {
 
         const idsSender = [senderNum, senderAltNum].filter(Boolean);
         let isDono = Boolean(msg.key.fromMe) || idsSender.some(id => configBot.donos.includes(id) || donosLids.has(id));
-
         const cfgGrupo = isGrupo ? getCfg(from) : null;
 
         if (isGrupo && (cfgGrupo.antilink || cfgGrupo.antipalavrao || cfgGrupo.anti18 || cfgGrupo.antisticker || cfgGrupo.antiflood)) {
@@ -91,7 +91,6 @@ async function responderComando(sock, msg) {
 
         const ctx = m.extendedTextMessage?.contextInfo;
         const mentionedJid = ctx?.mentionedJid || [];
-        const reply = (txt) => sock.sendMessage(from, { text: txt }, { quoted: msg });
 
         let isAdmin = false;
         let isBotAdmin = false;
@@ -120,7 +119,7 @@ async function responderComando(sock, msg) {
             return reply('Use este comando dentro de um grupo.');
         }
 
-        const cmdsAdminOnly = ['ban', 'add', 'promover', 'rebaixar', 'warn', 'apagar', 'abrir', 'fechar', 'mutar', 'trancarcall', 'anticall', 'bemvindo', 'setbemvindo', 'setdespedida', 'setpromover', 'setrebaixar', 'marcar', 'tagall', 'todos', 'bc', 'linkgp', 'resetlink', 'sorteio', 'limpargrupo', 'limparchat', 'limpatela'];
+        const cmdsAdminOnly = ['ban', 'add', 'promover', 'rebaixar', 'warn', 'apagar', 'abrir', 'fechar', 'mutar', 'trancarcall', 'anticall', 'bemvindo', 'setbemvindo', 'setdespedida', 'setpromover', 'setrebaixar', 'marcar', 'tagall', 'todos', 'bc', 'linkgp', 'resetlink', 'sorteio', 'limpargrupo', 'limparchat', 'limpatela', 'limpar'];
         if ((cmd.startsWith('anti') || cmdsAdminOnly.includes(cmd)) && !isAdmin && !isDono) {
             return reply('🛡️ *ACESSO NEGADO!* Comando exclusivo para *Administradores* ou *Hospedeiro*.');
         }
@@ -137,14 +136,14 @@ async function responderComando(sock, msg) {
         if (isGrupo && cmd !== 'afk') checarAfk(sock, msg, from, sender, mentionedJid, ctx);
 
         if (await gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) !== null) return;
+        if (isGrupo && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
         if (await gerenciarSuperCmds(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
         if (await executarMidia(sock, msg, from, cmd, partes, argTexto, reply) !== null) return;
-        if (isGrupo && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
         if (await executarExtras(sock, msg, from, cmd, partes, argTexto, sender, isDono, reply) !== null) return;
         if (await gerenciarNovos(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
         if (await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
     } catch (e) {
-        console.error('Erro comando:', e.message);
+        console.error('Erro comando:', e);
     }
 }
 
