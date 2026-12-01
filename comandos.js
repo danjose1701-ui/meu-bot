@@ -111,15 +111,21 @@ async function responderComando(sock, msg) {
             return reply(mapaMenus[cmd]);
         }
 
-        if (isGrupo && cmd !== 'afk') checarAfk(sock, msg, from, sender, mentionedJid, ctx);
-        if (await gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) !== null) return;
-        if (isGrupo && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
-        if (await gerenciarSuperCmds(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
-        if (await executarMidia(sock, msg, from, cmd, partes, argTexto, reply) !== null) return;
-        if (await executarExtras(sock, msg, from, cmd, partes, argTexto, sender, isDono, reply) !== null) return;
-        if (await gerenciarNovos(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
-        if (await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
-    } catch (e) { console.error('Erro comando:', e); }
+               try { if (isGrupo && cmd !== 'afk' && typeof checarAfk === 'function') await checarAfk(sock, msg, from, sender, mentionedJid, ctx); } catch {}
+        if (typeof gerenciarJogos === 'function' && await gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) !== null) return;
+        if (isGrupo && typeof executarGrupo === 'function' && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
+        if (typeof gerenciarSuperCmds === 'function' && await gerenciarSuperCmds(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+        if (typeof executarMidia === 'function' && await executarMidia(sock, msg, from, cmd, partes, argTexto, reply) !== null) return;
+        if (typeof executarExtras === 'function' && await executarExtras(sock, msg, from, cmd, partes, argTexto, sender, isDono, reply) !== null) return;
+        if (typeof gerenciarNovos === 'function' && await gerenciarNovos(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+        if (typeof gerenciarDiversao === 'function' && await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+    } catch (e) {
+        console.error('Erro comando:', e);
+        sock.sendMessage(from, { text: `⚠️ Erro: ${e.message}` }).catch(() => {});
+    }
 }
+
+module.exports = { responderComando, getCfg };
+
 
 module.exports = { responderComando, getCfg };
