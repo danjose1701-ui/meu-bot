@@ -99,3 +99,5 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         const ctx = msg.message?.extendedTextMessage?.contextInfo, alvo = ctx?.mentionedJid?.at(0) || ctx?.participant;
         if (!alvo || !s.jogadores.has(alvo) || s.jogadores.get(alvo) <= 0 || alvo === sender) return reply('Marque um oponente vivo!');
         const v = s.jogadores.get(alvo) - 1; s.jogadores.set(alvo, v); s.atirador = null; db.placar[sender] = (db.placar[sender]||0)+10; salvarDB(); const pts = db.placar[sender];
+}
+module.exports = { gerenciarJogos };
