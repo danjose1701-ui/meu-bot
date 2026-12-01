@@ -128,3 +128,6 @@ function checarEmojiMataMata(sock, msg, from, sender) {
     if (palpite && mm.emojiAtual.n.includes(palpite)) {
         const nomeCerto = mm.emojiAtual.n;
         mm.atirador = sender; mm.emojiAtual = null;
+    }
+module.exports = { gerenciarJogos, checarEmojiMataMata };
+
