@@ -24,7 +24,7 @@ const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replac
 
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
-    const { version } = await fetchLatestWaWebVersion().catch(() => ({ version: }));
+    const { version } = await fetchLatestWaWebVersion();
     console.log('Versão WA Web:', version.join('.'));
 
     const sock = makeWASocket({
