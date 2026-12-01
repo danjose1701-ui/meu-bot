@@ -1,217 +1,116 @@
-const fs = require('fs');
-const zlib = require('zlib');
-const http = require('http');
+const express = require('express');
 const QRCode = require('qrcode');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
-const { responderComando, getCfg, checarAutoPv } = require('./comandos');
-const { gerarImagemMenu } = require('./config');
-const { quizEnquetes } = require('./extras');
-const { db, salvarDB } = require('./database');
+const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const { useRedisAuthState, limparSessaoRedis } = require('./redisAuth');
+const { responderComando, getCfg } = require('./comandos');
+const { db, carregarDB } = require('./database');
 
-const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
-const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
-const RENDER_URL = process.env.RENDER_EXTERNAL_URL || 'https://onrender.com';
+const app = express();
+const PORT = process.env.PORT || 3000;
 
-async function redisCmd(args) {
-    if (!UPSTASH_URL || !UPSTASH_TOKEN) return null;
-    try {
-        const res = await fetch(UPSTASH_URL, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify(args)
-        });
-        const data = await res.json();
-        return data.result;
-    } catch { return null; }
-}
+let qrAtual = null;
+let statusBot = 'Iniciando sistema...';
+let sockGlobal = null;
 
-async function restaurarSessaoUpstash() {
-    if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
-    const raw = await redisCmd(['GET', 'whatsapp_sessao_gz']);
-    if (!raw) return;
-    try {
-        const jsonStr = zlib.gunzipSync(Buffer.from(raw, 'base64')).toString('utf8');
-        const arquivos = JSON.parse(jsonStr);
-        fs.mkdirSync('./sessao', { recursive: true });
-        for (const [nome, b64] of Object.entries(arquivos)) {
-            fs.writeFileSync('./sessao/' + nome, Buffer.from(b64, 'base64'));
-        }
-        console.log('☁️ Sessão restaurada do Upstash!');
-    } catch {}
-}
-
-let timerBackup = null;
-function agendarBackupUpstash() {
-    if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
-    clearTimeout(timerBackup);
-    timerBackup = setTimeout(async () => {
-        try {
-            if (!fs.existsSync('./sessao')) return;
-            const arquivos = {};
-            for (const nome of fs.readdirSync('./sessao')) {
-                if (nome === 'creds.json' || nome.startsWith('app-state-sync-key') || nome.startsWith('sender-key')) {
-                    arquivos[nome] = fs.readFileSync('./sessao/' + nome).toString('base64');
-                }
-            }
-            const gz = zlib.gzipSync(JSON.stringify(arquivos)).toString('base64');
-            await redisCmd(['SET', 'whatsapp_sessao_gz', gz]);
-        } catch {}
-    }, 10000);
-}
-
-let qrDataUrl = '';
-let statusTexto = '⏳ Iniciando servidor blindado...';
-
-http.createServer(async (req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    if (req.url === '/ping') return res.end('OK');
-    if (req.url === '/reset') {
-        fs.rmSync('./sessao', { recursive: true, force: true });
-        await redisCmd(['DEL', 'whatsapp_sessao_gz']);
-        qrDataUrl = '';
-        statusTexto = '🔄 Sessão limpa! Gerando novo QR Code...';
-        res.end('<body style="background:#0b0f19;color:#00f2fe;text-align:center;font-family:sans-serif;padding-top:60px"><h2>🔄 Sessão limpa! Gerando QR Code...</h2><script>setTimeout(()=>location.href="/",4000)</script></body>');
-        setTimeout(() => process.exit(0), 500);
-        return;
+app.get('/', async (req, res) => {
+    if (qrAtual) {
+        const qrImg = await QRCode.toDataURL(qrAtual);
+        return res.send(`<html><head><meta http-equiv="refresh" content="15"><title>Conectar Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code no WhatsApp</h2><img src="${qrImg}" style="width:280px;border-radius:12px;background:#fff;padding:10px"/><p>${statusBot}</p></body></html>`);
     }
-    if (qrDataUrl) {
-        res.end(`<body style="background:#0b0f19;color:#fff;text-align:center;font-family:sans-serif;padding-top:40px"><h2>⚡ Escaneie o QR Code no WhatsApp</h2><img src="${qrDataUrl}" style="width:280px;height:280px;border:12px solid #00f2fe;border-radius:16px;margin:20px auto"/><p>Atualiza a cada 15s.</p><script>setTimeout(()=>location.reload(),15000);</script></body>`);
-    } else {
-        const autoRefresh = statusTexto.includes('✅') ? '' : '<script>setTimeout(()=>location.reload(),4000)</script>';
-        res.end(`<body style="background:#0b0f19;color:#00ff88;text-align:center;font-family:sans-serif;padding-top:60px"><h1>${statusTexto}</h1><p style="color:#8892b0">☁️ Cofre Upstash: ${UPSTASH_URL ? 'Ativo' : 'Off'}</p><p style="margin-top:25px"><a href="/reset" style="color:#ff5555">Forçar novo QR Code</a></p>${autoRefresh}</body>`);
-    }
-}).listen(process.env.PORT || 10000);
+    res.send(`<html><head><meta http-equiv="refresh" content="10"><title>Status Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
+});
 
-setInterval(() => {
-    fetch(`${RENDER_URL}/ping`).catch(() => {});
-}, 4 * 60 * 1000);
+app.get('/ping', (req, res) => res.send('OK'));
+app.listen(PORT, () => console.log(`Servidor HTTP rodando na porta ${PORT}`));
 
-async function obterFotoUser(sock, jid) {
-    try {
-        const url = await sock.profilePictureUrl(jid, 'image');
-        if (url) return { url };
-    } catch {}
-    return await gerarImagemMenu();
-}
+const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
-async function iniciar() {
-    await restaurarSessaoUpstash();
-    const { state, saveCreds } = await useMultiFileAuthState('./sessao');
+async function iniciarBot() {
+    await carregarDB();
+    const { state, saveCreds } = await useRedisAuthState();
+    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1027934701] }));
 
     const sock = makeWASocket({
-        logger: pino({ level: 'silent' }),
+        version,
         auth: state,
-        browser: Browsers.ubuntu('Chrome'),
-        printQRInTerminal: false,
+        logger: pino({ level: 'silent' }),
+        browser: ['Ubuntu', 'Chrome', '20.0.04'],
         syncFullHistory: false,
-        shouldSyncHistoryMessage: () => false,
-        getMessage: async () => undefined,
-        maxMsgRetryCount: 1,
-        connectTimeoutMs: 60000,
-        defaultQueryTimeoutMs: 0,
-        keepAliveIntervalMs: 15000,
-        markOnlineOnConnect: true
+        markOnlineOnConnect: false
     });
 
-    sock.ev.on('creds.update', async () => {
-        await saveCreds();
-        agendarBackupUpstash();
-    });
+    sockGlobal = sock;
+    sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
-            qrDataUrl = await QRCode.toDataURL(qr);
-            statusTexto = '📲 QR Code aguardando leitura...';
+            qrAtual = qr;
+            statusBot = 'Aguardando leitura do QR Code...';
+            console.log('Novo QR Code gerado!');
+        }
+        if (connection === 'open') {
+            qrAtual = null;
+            statusBot = '✅ Bot Online e Blindado 24/7!';
+            console.log('✅ Bot conectado com sucesso!');
         }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            statusTexto = `⚠️ Reconectando (${code || 'rede'})...`;
-            if (code === DisconnectReason.loggedOut) {
-                fs.rmSync('./sessao', { recursive: true, force: true });
-                await redisCmd(['DEL', 'whatsapp_sessao_gz']);
+            console.log('Conexão fechada, código:', code);
+            if (code === DisconnectReason.loggedOut || code === 401 || code === 405) {
+                statusBot = 'Sessão expirada. Gerando novo QR Code...';
+                await limparSessaoRedis().catch(() => {});
+                setTimeout(iniciarBot, 2000);
+            } else {
+                statusBot = `Reconectando... (${code || 'rede'})`;
+                setTimeout(iniciarBot, 4000);
             }
-            setTimeout(() => iniciar(), 3000);
-        } else if (connection === 'open') {
-            qrDataUrl = '';
-            statusTexto = '✅ Bot Online e Blindado 24/7!';
-            agendarBackupUpstash();
-            console.log('✅ Bot conectado e blindado!');
         }
     });
 
     sock.ev.on('call', async (calls) => {
-        try {
-            for (const c of (calls || [])) {
-                if (c.isGroup && c.chatId && getCfg(c.chatId).trancarcall) {
-                    const num = (c.from || '').split('@').at(0).split(':').at(0);
-                    if (c.status === 'terminate' || c.status === 'reject' || c.status === 'timeout') {
-                        await sock.sendMessage(c.chatId, {
-                            text: `🔐 *CHAMADA TRANCADA ATIVA!*\n⚠️ @${num} saiu/recusou a chamada do grupo! *Só é permitido entrar, ninguém sai!*`,
-                            mentions: [c.from]
-                        }).catch(() => {});
-                    }
+        for (const c of calls) {
+            if (c.status === 'offer' && c.chatId && c.chatId.endsWith('@g.us')) {
+                const cfg = getCfg(c.chatId);
+                if (cfg && cfg.trancarcall) {
+                    try {
+                        await sock.rejectCall(c.id, c.from);
+                        await sock.groupParticipantsUpdate(c.chatId, [c.from], 'remove');
+                        await sock.sendMessage(c.chatId, { text: `📵 *ANTI-CALL ATIVADO!* @${limparId(c.from)} iniciou chamada e foi removido(a).`, mentions: [c.from] });
+                    } catch {}
                 }
             }
-        } catch {}
+        }
     });
 
     sock.ev.on('group-participants.update', async (ev) => {
         try {
-            const { id, participants, action, author } = ev;
+            const { id, participants, action } = ev;
+            if (!id || !id.endsWith('@g.us')) return;
             const cfg = getCfg(id);
-            for (const p of (participants || [])) {
-                const userJid = typeof p === 'string' ? p : (p.id || p.jid || p.phoneNumber || '');
-                if (!userJid) continue;
-                const num = userJid.split('@').at(0).split(':').at(0);
-                if (action === 'remove' && cfg.trancarcall && (!author || author === userJid)) {
-                    try {
-                        await sock.groupParticipantsUpdate(id, [userJid], 'add');
-                        await sock.sendMessage(id, { text: `🔐 *CHAMADA TRANCADA!* @${num} foi puxado de volta! *Só entra, ninguém sai!*`, mentions: [userJid] });
-                        continue;
-                    } catch {}
-                }
-                const foto = await obterFotoUser(sock, userJid);
-                if (action === 'add' && cfg.bemvindo) {
-                    await sock.sendMessage(id, { image: foto, caption: cfg.textoBemVindo.replace(/@user/gi, '@' + num), mentions: [userJid] });
-                } else if (action === 'remove' && cfg.bemvindo) {
-                    await sock.sendMessage(id, { image: foto, caption: cfg.textoDespedida.replace(/@user/gi, '@' + num), mentions: [userJid] });
-                } else if (action === 'promote') {
-                    await sock.sendMessage(id, { image: foto, caption: cfg.textoPromover.replace(/@user/gi, '@' + num), mentions: [userJid] });
-                } else if (action === 'demote') {
-                    await sock.sendMessage(id, { image: foto, caption: cfg.textoRebaixar.replace(/@user/gi, '@' + num), mentions: [userJid] });
-                }
+            if (!cfg.bemvindo) return;
+            for (const p of participants) {
+                const jid = typeof p === 'string' ? p : (p.id || '');
+                if (!jid) continue;
+                const tag = `@${limparId(jid)}`;
+                let msgTxt = '';
+                if (action === 'add') msgTxt = (cfg.textoBemVindo || '👋 Bem-vindo(a) @user ao grupo!').replace(/@user/gi, tag);
+                if (action === 'remove') msgTxt = (cfg.textoDespedida || '🚪 @user saiu do grupo.').replace(/@user/gi, tag);
+                if (action === 'promote') msgTxt = (cfg.textoPromover || '👑 @user agora é Administrador!').replace(/@user/gi, tag);
+                if (action === 'demote') msgTxt = (cfg.textoRebaixar || '📉 @user deixou de ser Administrador.').replace(/@user/gi, tag);
+                if (msgTxt) await sock.sendMessage(id, { text: msgTxt, mentions: [jid] });
             }
         } catch {}
     });
 
-    sock.ev.on('messages.update', async (updates) => {
-        for (const { key, update } of updates) {
-            if (update.pollUpdates && quizEnquetes.has(key.id)) {
-                const qz = quizEnquetes.get(key.id);
-                if (qz.resolvida) continue;
-                for (const pu of update.pollUpdates) {
-                    const voter = pu.pollUpdateMessageKey?.participant || key.participant;
-                    const votos = pu.vote?.selectedOptions || [];
-                    if (voter && votos.length) {
-                        qz.resolvida = true;
-                        db.placar[voter] = (db.placar[voter] || 0) + 10;
-                        salvarDB();
-                        await sock.sendMessage(qz.from, { text: `🎯 *QUIZ RESPONDIDO!*\n👤 @${voter.split('@').at(0)} ganhou *+10 pontos*!\n✅ *Certa:* ${qz.opcaoCerta}`, mentions: [voter] });
-                    }
-                }
-            }
-        }
-    });
-
-    sock.ev.on('messages.upsert', async (upsert) => {
-        for (const msg of (upsert.messages || [])) {
-            if (!msg || !msg.message) continue;
-            if (typeof checarAutoPv === 'function') await checarAutoPv(sock, msg);
-            await responderComando(sock, msg);
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+        if (type !== 'notify') return;
+        for (const msg of messages) {
+            if (!msg.message) continue;
+            responderComando(sock, msg).catch(() => {});
         }
     });
 }
 
-iniciar();
+iniciarBot();
