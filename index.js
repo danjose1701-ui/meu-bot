@@ -1,9 +1,8 @@
 const http = require('http');
-const https = require('https');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const pino = require('pino');
-const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = require('baileys');
+const { default: makeWASocket, DisconnectReason, useMultiFileAuthState, fetchLatestWaWebVersion, Browsers } = require('baileys');
 const { responderComando, getCfg } = require('./comandos');
 require('./database');
 
@@ -23,32 +22,16 @@ http.createServer(async (req, res) => {
 
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
-function obterVersaoWeb() {
-    return new Promise((resolve) => {
-        const req = https.get('https://whatsapp.com', { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } }, (res) => {
-            let body = '';
-            res.on('data', (c) => body += c);
-            res.on('end', () => {
-                const m = body.match(/client_revision":\s*(\d+)/);
-                if (m && m[1]) return resolve([2, 3000, Number(m[1])]);
-                resolve([2, 3000, 1025190524]);
-            });
-        });
-        req.on('error', () => resolve([2, 3000, 1025190524]));
-        req.setTimeout(5000, () => { req.destroy(); resolve([2, 3000, 1025190524]); });
-    });
-}
-
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
-    const version = await obterVersaoWeb();
+    const { version } = await fetchLatestWaWebVersion().catch(() => ({ version: }));
     console.log('Versão WA Web:', version.join('.'));
 
     const sock = makeWASocket({
         version,
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: ['Windows', 'Chrome', '131.0.0'],
+        browser: Browsers.windows('Chrome'),
         syncFullHistory: false,
         markOnlineOnConnect: false
     });
@@ -75,7 +58,7 @@ async function iniciarBot() {
                 setTimeout(iniciarBot, 3000);
             } else {
                 statusBot = `Conectando ao WhatsApp... (${code || 'aguarde'})`;
-                setTimeout(iniciarBot, 6000);
+                setTimeout(iniciarBot, 5000);
             }
         }
     });
