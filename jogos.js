@@ -44,19 +44,13 @@ const bancoQuiz = [
 
 const charadas = [
     { p: 'Cai em pé e corre deitado?', r: 'chuva' }, { p: 'Tem dentes mas não morde?', r: 'pente' },
-    { p: 'Quanto mais se tira, maior fica?', r: 'buraco' }, { p: 'Tem capa mas não lê?', r: 'livro' },
-    { p: 'Anda com os pés na cabeça?', r: 'piolho' }, { p: 'Tem pescoço mas não tem cabeça?', r: 'garrafa' }
+    { p: 'Quanto mais se tira, maior fica?', r: 'buraco' }, { p: 'Tem capa mas não lê?', r: 'livro' }
 ];
 
 const numId = (j) => String(j || '').split('@').at(0).split(':').at(0);
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('').trim();
 const tabTxt = (b) => `${b.at(0)} | ${b.at(1)} | ${b.at(2)}\n${b.at(3)} | ${b.at(4)} | ${b.at(5)}\n${b.at(6)} | ${b.at(7)} | ${b.at(8)}`;
-
-function winVelha(b, s) {
-    return (b.at(0)===s&&b.at(1)===s&&b.at(2)===s)||(b.at(3)===s&&b.at(4)===s&&b.at(5)===s)||(b.at(6)===s&&b.at(7)===s&&b.at(8)===s)||
-           (b.at(0)===s&&b.at(3)===s&&b.at(6)===s)||(b.at(1)===s&&b.at(4)===s&&b.at(7)===s)||(b.at(2)===s&&b.at(5)===s&&b.at(8)===s)||
-           (b.at(0)===s&&b.at(4)===s&&b.at(8)===s)||(b.at(2)===s&&b.at(4)===s&&b.at(6)===s);
-}
+const winVelha = (b, s) => (b.at(0)===s&&b.at(1)===s&&b.at(2)===s)||(b.at(3)===s&&b.at(4)===s&&b.at(5)===s)||(b.at(6)===s&&b.at(7)===s&&b.at(8)===s)||(b.at(0)===s&&b.at(3)===s&&b.at(6)===s)||(b.at(1)===s&&b.at(4)===s&&b.at(7)===s)||(b.at(2)===s&&b.at(5)===s&&b.at(8)===s)||(b.at(0)===s&&b.at(4)===s&&b.at(8)===s)||(b.at(2)===s&&b.at(4)===s&&b.at(6)===s);
 
 function montarPergunta(s) {
     if (s.usadas.length >= bancoQuiz.length) s.usadas = [];
@@ -99,5 +93,3 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         const ctx = msg.message?.extendedTextMessage?.contextInfo, alvo = ctx?.mentionedJid?.at(0) || ctx?.participant;
         if (!alvo || !s.jogadores.has(alvo) || s.jogadores.get(alvo) <= 0 || alvo === sender) return reply('Marque um oponente vivo!');
         const v = s.jogadores.get(alvo) - 1; s.jogadores.set(alvo, v); s.atirador = null; db.placar[sender] = (db.placar[sender]||0)+10; salvarDB(); const pts = db.placar[sender];
-}
-module.exports = { gerenciarJogos };
