@@ -1,9 +1,8 @@
 const http = require('http');
-const url = require('url');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const pino = require('pino');
-const { default: makeWASocket, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers } = require('baileys');
+const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = require('baileys');
 const { responderComando, getCfg } = require('./comandos');
 require('./database');
 
@@ -12,50 +11,54 @@ let qrAtual = null;
 let codigoPareamento = null;
 let numeroAlvo = '';
 let statusBot = 'Iniciando sistema...';
+let sockAtual = null;
 
 http.createServer(async (req, res) => {
-    const parsed = url.parse(req.url, true);
-    if (parsed.pathname === '/ping') { res.writeHead(200); return res.end('OK'); }
-    if (parsed.query.num) {
-        numeroAlvo = String(parsed.query.num).replace(/\D/g, '');
+    const u = new URL(req.url, `http://${req.headers.host}`);
+    if (u.pathname === '/ping') { res.writeHead(200); return res.end('OK'); }
+    const numParam = u.searchParams.get('num');
+    if (numParam) {
+        numeroAlvo = numParam.replace(/\D/g, '');
         fs.rmSync('./sessao_bot', { recursive: true, force: true });
         codigoPareamento = null;
         qrAtual = null;
-        statusBot = `Gerando código para +${numeroAlvo}... Aguarde 5s!`;
+        statusBot = `Gerando código para +${numeroAlvo}... Aguarde 6s!`;
+        if (sockAtual) { try { sockAtual.end(); } catch {} }
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (codigoPareamento) {
-        return res.end(`<html><head><meta http-equiv="refresh" content="15"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Digite este código no WhatsApp:</h2><div style="font-size:36px;letter-spacing:6px;background:#222;padding:20px;border-radius:12px;color:#0f0;display:inline-block;margin:15px 0"><b>${codigoPareamento}</b></div><p>WhatsApp > Aparelhos conectados > Conectar aparelho > Conectar com número de telefone</p></body></html>`);
+        return res.end(`<html><head><meta http-equiv="refresh" content="20"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Digite este código no WhatsApp:</h2><div style="font-size:36px;letter-spacing:6px;background:#222;padding:20px;border-radius:12px;color:#0f0;display:inline-block;margin:15px 0"><b>${codigoPareamento}</b></div><p>WhatsApp > Aparelhos conectados > Conectar aparelho > Conectar com número de telefone</p></body></html>`);
     }
     if (qrAtual) {
         const img = await QRCode.toDataURL(qrAtual);
-        return res.end(`<html><head><meta http-equiv="refresh" content="15"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code</h2><img src="${img}" style="width:260px;background:#fff;padding:10px;border-radius:12px"/><p>${statusBot}</p><form method="GET"><input name="num" placeholder="Ou digite seu número: 2449..." style="padding:10px;border-radius:8px;border:none"/><button type="submit" style="padding:10px 15px;border-radius:8px;background:#0a0;color:#fff;border:none">Gerar Código 8 Dígitos</button></form></body></html>`);
+        return res.end(`<html><head><meta http-equiv="refresh" content="20"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code</h2><img src="${img}" style="width:260px;background:#fff;padding:10px;border-radius:12px"/><p>${statusBot}</p><form method="GET"><input name="num" placeholder="Ou número: 2449..." style="padding:10px;border-radius:8px;border:none"/><button type="submit" style="padding:10px 15px;border-radius:8px;background:#0a0;color:#fff;border:none">Gerar Código 8 Dígitos</button></form></body></html>`);
     }
-    return res.end(`<html><head><meta http-equiv="refresh" content="5"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2><form method="GET"><input name="num" placeholder="Número com DDI: 2449..." style="padding:10px;border-radius:8px;border:none"/><button type="submit" style="padding:10px 15px;border-radius:8px;background:#0a0;color:#fff;border:none">Conectar por Número</button></form></body></html>`);
+    return res.end(`<html><head><meta http-equiv="refresh" content="6"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2><form method="GET"><input name="num" placeholder="Número com DDI: 2449..." style="padding:10px;border-radius:8px;border:none"/><button type="submit" style="padding:10px 15px;border-radius:8px;background:#0a0;color:#fff;border:none">Conectar por Número</button></form></body></html>`);
 }).listen(PORT, () => console.log(`Servidor HTTP na porta ${PORT}`));
 
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
-    const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
-        version,
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: Browsers.ubuntu('Chrome'),
+        browser: ['Ubuntu', 'Chrome', '22.04.4'],
         syncFullHistory: false,
         markOnlineOnConnect: false
     });
+    sockAtual = sock;
 
     if (numeroAlvo && !state.creds.registered) {
         setTimeout(async () => {
             try {
                 const code = await sock.requestPairingCode(numeroAlvo);
                 codigoPareamento = code?.match(/.{1,4}/g)?.join('-') || code;
-                statusBot = `Código gerado: ${codigoPareamento}`;
-            } catch {}
+                statusBot = `Código pronto: ${codigoPareamento}`;
+            } catch (err) {
+                statusBot = `Erro ao gerar código: ${err.message}`;
+            }
         }, 3000);
     }
 
@@ -65,6 +68,7 @@ async function iniciarBot() {
         if (qr && !numeroAlvo) {
             qrAtual = qr;
             statusBot = 'Aguardando leitura do QR Code...';
+            console.log('QR Code gerado!');
         }
         if (connection === 'open') {
             qrAtual = null;
@@ -79,10 +83,10 @@ async function iniciarBot() {
             if ((code === DisconnectReason.loggedOut || code === 401 || code === 405) && state.creds?.registered) {
                 fs.rmSync('./sessao_bot', { recursive: true, force: true });
                 statusBot = 'Sessão limpa. Reiniciando...';
-                setTimeout(iniciarBot, 2000);
+                setTimeout(iniciarBot, 3000);
             } else {
-                statusBot = `Conectando ao WhatsApp... (${code || 'aguarde'})`;
-                setTimeout(iniciarBot, 3500);
+                statusBot = `Aguardando WhatsApp... (${code || 'reconectando'})`;
+                setTimeout(iniciarBot, 8000);
             }
         }
     });
