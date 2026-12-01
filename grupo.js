@@ -133,3 +133,5 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
         }
         return enviarCartao(sock, from, jid, `╭━━〔 ⚠️ *ADVERTÊNCIA (${db.warns[key]}/3)* 〕━━╮\n┃ 👤 *Membro:* @${limparId(jid)}\n┃ 🛡️ *Admin:* @${limparId(sender)}\n┃ 📌 *Aviso:* Ao atingir 3/3 será removido!\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`, [jid, sender]);
     }
+module.exports = { executarGrupo, verificarModeracao, enviarCartao };
+
