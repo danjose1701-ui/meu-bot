@@ -1,6 +1,7 @@
 const { db, salvarDB } = require('./database');
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
-const palavroes = ['termo1', 'termo2', 'termo3']; // Adicione aqui a lista de palavras que deseja bloquear
+const palavroes = ['caralho', 'krl', 'cona', 'puta', 'puto', 'fdp', 'foda', 'fodase', 'foder', 'fuder', 'arrombado', 'buceta', 'xoxota', 'rola', 'viado', 'bicha', 'paneleiro', 'vagabunda', 'vagabundo', 'desgracado', 'merda', 'bosta', 'cuzao', 'vsf', 'tnc', 'pqp', 'cabrao', 'fuck', 'bitch', 'shit'];
+
 const links = ['http://','https://','www.','://whatsapp.com','wa.me/','t.me/','youtu.be/','youtube.com','instagram.com','tiktok.com','.com','.net','.org','.ao','.br'];
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('');
 
