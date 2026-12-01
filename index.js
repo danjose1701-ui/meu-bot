@@ -89,7 +89,7 @@ async function iniciarBot() {
     });
 
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        if (type !== 'notify') return;
+        if (type !== 'notify' && type !== 'append') return;
         for (const msg of messages) {
             if (msg.message) responderComando(sock, msg).catch(() => {});
         }
