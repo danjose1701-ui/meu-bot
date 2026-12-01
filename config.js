@@ -1,7 +1,8 @@
 const configBot = {
     nome: 'Bot do Utilizador',
     prefixo: '!',
-    donos: ['244932807987'] // Coloque aqui o seu número com DDI (ex: 2449...)
+    donos: ['244923456789'], // Coloque seu número com DDI (ex: 2449...)
+    fotoMenu: 'https://unsplash.com'
 };
 
 function getMenus() {
