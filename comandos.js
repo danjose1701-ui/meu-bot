@@ -1,12 +1,28 @@
-const { configBot, getMenus, gerarImagemMenu } = require('./config');
+const cfgMod = require('./config');
+const configBot = cfgMod.configBot || { prefixo: '!', donos: [] };
+const getMenus = cfgMod.getMenus || (() => ({ principal: 'Menu' }));
+const gerarImagemMenu = cfgMod.gerarImagemMenu;
+
 const { db, salvarDB } = require('./database');
 const { executarGrupo, verificarModeracao } = require('./grupo');
-const { executarMidia } = require('./midia');
 const { gerenciarJogos, checarEmojiMataMata } = require('./jogos');
-const { executarExtras } = require('./extras');
-const { gerenciarNovos } = require('./novos');
-const { gerenciarDiversao } = require('./diversao');
-const { gerenciarSuperCmds, checarAfk } = require('./supercmds');
+
+let executarMidia = async () => null;
+let executarExtras = async () => null;
+let gerenciarNovos = async () => null;
+let gerenciarDiversao = async () => null;
+let gerenciarSuperCmds = async () => null;
+let checarAfk = () => {};
+
+try { executarMidia = require('./midia').executarMidia || executarMidia; } catch {}
+try { executarExtras = require('./extras').executarExtras || executarExtras; } catch {}
+try { gerenciarNovos = require('./novos').gerenciarNovos || gerenciarNovos; } catch {}
+try { gerenciarDiversao = require('./diversao').gerenciarDiversao || gerenciarDiversao; } catch {}
+try {
+    const sc = require('./supercmds');
+    gerenciarSuperCmds = sc.gerenciarSuperCmds || gerenciarSuperCmds;
+    checarAfk = sc.checarAfk || checarAfk;
+} catch {}
 
 const donosLids = new Set();
 const cacheMeta = new Map();
@@ -51,7 +67,7 @@ function obterEmojiReacao(cmd) {
 async function responderComando(sock, msg) {
     const from = msg.key.remoteJid || '';
     if (!from || from === 'status@broadcast') return;
-    const reply = (txt) => sock.sendMessage(from, { text: txt }, { quoted: msg });
+    const reply = (txt) => sock.sendMessage(from, { text: txt }, msg.key.fromMe ? {} : { quoted: msg });
 
     try {
         const isGrupo = from.endsWith('@g.us');
@@ -66,8 +82,9 @@ async function responderComando(sock, msg) {
         if (botLid) donosLids.add(botLid);
         if (msg.key.fromMe && senderNum) donosLids.add(senderNum);
 
+        const listaDonos = Array.isArray(configBot.donos) ? configBot.donos.map(limparId) : [];
         const idsSender = [senderNum, senderAltNum].filter(Boolean);
-        let isDono = Boolean(msg.key.fromMe) || idsSender.some(id => configBot.donos.includes(id) || donosLids.has(id));
+        let isDono = Boolean(msg.key.fromMe) || idsSender.some(id => listaDonos.includes(id) || donosLids.has(id));
         const cfgGrupo = isGrupo ? getCfg(from) : null;
 
         if (isGrupo && (cfgGrupo.antilink || cfgGrupo.antipalavrao || cfgGrupo.anti18 || cfgGrupo.antisticker || cfgGrupo.antiflood)) {
@@ -78,7 +95,7 @@ async function responderComando(sock, msg) {
             if (checarEmojiMataMata(sock, msg, from, sender)) return;
         }
 
-        const p = configBot.prefixo;
+        const p = configBot.prefixo || '!';
         if (!texto.startsWith(p)) return;
 
         const semPrefixo = texto.slice(p.length).trim();
@@ -103,12 +120,12 @@ async function responderComando(sock, msg) {
                 if (partUser) {
                     isAdmin = (partUser.admin === 'admin' || partUser.admin === 'superadmin');
                     const realUserNum = limparId(partUser.phoneNumber || partUser.id);
-                    if (configBot.donos.includes(realUserNum)) {
+                    if (listaDonos.includes(realUserNum)) {
                         isDono = true;
                         if (partUser.lid) donosLids.add(limparId(partUser.lid));
                     }
                 }
-                const idsBot = [botNum, botLid, ...configBot.donos].filter(Boolean);
+                const idsBot = [botNum, botLid, ...listaDonos].filter(Boolean);
                 const partBot = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && idsBot.includes(x)));
                 isBotAdmin = Boolean(partBot && (partBot.admin === 'admin' || partBot.admin === 'superadmin'));
             } catch {}
@@ -136,8 +153,11 @@ async function responderComando(sock, msg) {
         if (mapaMenus[cmd]) {
             if (cmd === 'menudono' && !isDono) return reply('👑 Acesso restrito ao *Hospedeiro / Dono*.');
             if (cmd === 'menuadmin' && !isAdmin && !isDono) return reply('🛡️ O *Menu Admin* é exclusivo para *Administradores*.');
-            const img = await gerarImagemMenu();
-            return sock.sendMessage(from, { image: img, caption: mapaMenus[cmd] }, { quoted: msg });
+            if (typeof gerarImagemMenu === 'function') {
+                const img = await gerarImagemMenu();
+                return sock.sendMessage(from, { image: img, caption: mapaMenus[cmd] }, msg.key.fromMe ? {} : { quoted: msg });
+            }
+            return reply(mapaMenus[cmd]);
         }
 
         if (isGrupo && cmd !== 'afk') checarAfk(sock, msg, from, sender, mentionedJid, ctx);
@@ -151,7 +171,7 @@ async function responderComando(sock, msg) {
         if (await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
     } catch (e) {
         console.error('Erro comando:', e);
+        sock.sendMessage(from, { text: `⚠️ Erro: ${e.message}` }).catch(() => {});
     }
 }
 
-module.exports = { responderComando, getCfg };
