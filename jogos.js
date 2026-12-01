@@ -138,5 +138,20 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
     if (cmd === 'parar') { if (!isAdmin && !isDono) return reply('🛡️ Apenas Admins ou Dono.'); if (salas.has(from)) { clearTimeout(salas.get(from).timer); salas.delete(from); } velhas.delete(from); return reply('🛑 Jogo encerrado!'); }
     if (cmd === 'dado') return reply(`🎲 Dado: *${Math.floor(Math.random() * 6) + 1}*`);
     }
+function checarEmojiMataMata(sock, msg, from, sender) {
+    const s = salas.get(from);
+    if (!s || s.tipo !== 'matamata' || s.fase !== 'jogando' || !s.atual || s.atirador || !s.jogadores.has(sender) || s.jogadores.get(sender) <= 0) return false;
+    const m = msg.message?.ephemeralMessage?.message || msg.message || {};
+    const palpite = norm(m.conversation || m.extendedTextMessage?.text || '');
+    if (palpite && s.atual.n.includes(palpite)) {
+        const nomeCerto = s.atual.n.at(0);
+        s.atirador = sender; s.atual = null;
+        sock.sendMessage(from, { text: `⚡🎯 @${numId(sender)} *ACERTOU (${nomeCerto.toUpperCase()}) PRIMEIRO!*\n\n🔫 Digite *!matar @user* para descontar 1 vida!`, mentions: [sender] }).catch(() => {});
+        return true;
+    }
+    return false;
+}
+
 module.exports = { gerenciarJogos, checarEmojiMataMata };
+
 
