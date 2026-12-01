@@ -8,19 +8,49 @@ const emojisMM = [
     { e: '🦁', n: ['leao'] }, { e: '🚀', n: ['foguete'] }, { e: '💎', n: ['diamante','joia'] }, { e: '🎲', n: ['dado'] },
     { e: '🏆', n: ['trofeu','taca'] }, { e: '🐺', n: ['lobo'] }, { e: '🐍', n: ['cobra','serpente'] }, { e: '🦅', n: ['aguia'] },
     { e: '🍎', n: ['maca'] }, { e: '🍌', n: ['banana'] }, { e: '⚽', n: ['bola','futebol'] }, { e: '🔑', n: ['chave'] },
-    { e: '👻', n: ['fantasma'] }, { e: '🤖', n: ['robo'] }, { e: '🦈', n: ['tubarao'] }, { e: '🦋', n: ['borboleta'] }
+    { e: '👻', n: ['fantasma'] }, { e: '🤖', n: ['robo'] }, { e: '🦈', n: ['tubarao'] }, { e: '🦋', n: ['borboleta'] },
+    { e: '🌋', n: ['vulcao'] }, { e: '🌵', n: ['cacto'] }, { e: '🐢', n: ['tartaruga'] }, { e: '⏰', n: ['relogio'] },
+    { e: '🐯', n: ['tigre'] }, { e: '🐘', n: ['elefante'] }, { e: '🦒', n: ['girafa'] }, { e: '🦓', n: ['zebra'] },
+    { e: '🐊', n: ['crocodilo','jacare'] }, { e: '🐬', n: ['golfinho'] }, { e: '🐙', n: ['polvo'] }, { e: '🐝', n: ['abelha'] },
+    { e: '🕷️', n: ['aranha'] }, { e: '🦂', n: ['escorpiao'] }, { e: '🦄', n: ['unicornio'] }, { e: '🐧', n: ['pinguim'] },
+    { e: '🦉', n: ['coruja'] }, { e: '🍉', n: ['melancia'] }, { e: '🍓', n: ['morango'] }, { e: '🍍', n: ['abacaxi','ananas'] },
+    { e: '🍕', n: ['pizza'] }, { e: '🍔', n: ['hamburguer','sandes'] }, { e: '🎸', n: ['guitarra','violao'] }, { e: '🎧', n: ['fone','auscultadores'] },
+    { e: '📸', n: ['camera','maquina'] }, { e: '💡', n: ['lampada','ideia'] }, { e: '🧲', n: ['ima'] }, { e: '⚓', n: ['ancora'] },
+    { e: '✈️', n: ['aviao'] }, { e: '🚁', n: ['helicoptero'] }, { e: '🚗', n: ['carro','automovel'] }, { e: '🚲', n: ['bicicleta'] },
+    { e: '🛸', n: ['ovni','disco voador'] }, { e: '🌈', n: ['arco-iris','arco iris'] }, { e: '❄️', n: ['floco de neve','neve','gelo'] },
+    { e: '☀️', n: ['sol'] }, { e: '🌙', n: ['lua'] }
 ];
-const quiz = [
-    { p: 'Capital de Angola?\nA) Benguela\nB) Luanda\nC) Huambo', r: 'b' },
-    { p: 'Maior planeta do Sistema Solar?\nA) Marte\nB) Júpiter\nC) Terra', r: 'b' },
-    { p: 'Moeda oficial de Angola?\nA) Euro\nB) Real\nC) Kwanza', r: 'c' },
-    { p: 'Segundos em 1 hora?\nA) 3600\nB) 1800\nC) 600', r: 'a' }
+
+const bancoQuiz = [
+    { p: 'Qual é a capital de Angola?', op: ['Benguela', 'Luanda', 'Huambo', 'Lobito'], c: 1 },
+    { p: 'Qual é o maior planeta do Sistema Solar?', op: ['Marte', 'Saturno', 'Júpiter', 'Terra'], c: 2 },
+    { p: 'Qual é a moeda oficial de Angola?', op: ['Euro', 'Metical', 'Real', 'Kwanza'], c: 3 },
+    { p: 'Quantos segundos tem 1 hora?', op: ['3600', '1800', '600', '7200'], c: 0 },
+    { p: 'Qual é o maior oceano da Terra?', op: ['Atlântico', 'Índico', 'Pacífico', 'Ártico'], c: 2 },
+    { p: 'Quem pintou a Mona Lisa?', op: ['Picasso', 'Van Gogh', 'Michelangelo', 'Leonardo da Vinci'], c: 3 },
+    { p: 'Qual o animal terrestre mais rápido do mundo?', op: ['Guepardo', 'Leão', 'Cavalo', 'Antílope'], c: 0 },
+    { p: 'Em que continente fica o Egito?', op: ['Ásia', 'África', 'Europa', 'América'], c: 1 },
+    { p: 'Qual é o gás mais abundante na atmosfera?', op: ['Oxigênio', 'Gás Carbônico', 'Nitrogênio', 'Hélio'], c: 2 },
+    { p: 'Quantos lados tem um hexágono?', op: ['5', '7', '8', '6'], c: 3 },
+    { p: 'Qual é o rio mais extenso de África?', op: ['Rio Nilo', 'Rio Congo', 'Rio Kwanza', 'Rio Zambeze'], c: 0 },
+    { p: 'Qual país ganhou mais Copas do Mundo?', op: ['Alemanha', 'Brasil', 'Argentina', 'Itália'], c: 1 },
+    { p: 'Qual o símbolo químico do Oxigênio?', op: ['Ouro', 'Ósmio', 'Oxigênio (O)', 'Prata'], c: 2 },
+    { p: 'Quantos dias tem um ano bissexto?', op: ['364', '365', '367', '366'], c: 3 },
+    { p: 'Qual é a montanha mais alta do mundo?', op: ['Monte Everest', 'Kilimanjaro', 'Monte Branco', 'Aconcágua'], c: 0 },
+    { p: 'Qual órgão bombeia o sangue no corpo humano?', op: ['Pulmão', 'Coração', 'Fígado', 'Rim'], c: 1 },
+    { p: 'Qual a velocidade da luz no vácuo?', op: ['150.000 km/s', '30.000 km/s', '300.000 km/s', '3.000 km/s'], c: 2 },
+    { p: 'Em que ano Angola ficou independente?', op: ['1970', '1980', '1965', '1975'], c: 3 },
+    { p: 'Qual é o menor país do mundo?', op: ['Vaticano', 'Mônaco', 'San Marino', 'Malta'], c: 0 },
+    { p: 'Quantos planetas existem no Sistema Solar?', op: ['7', '8', '9', '10'], c: 1 },
+    { p: 'Qual província tem as Quedas de Kalandula?', op: ['Huíla', 'Malanje', 'Cabinda', 'Uíge'], c: 1 },
+    { p: 'Quantos jogadores tem um time de futebol?', op: ['9', '10', '11', '12'], c: 2 }
 ];
+
 const charadas = [
-    { p: 'Cai em pé e corre deitado?', r: 'chuva' },
-    { p: 'Tem dentes mas não morde?', r: 'pente' },
-    { p: 'Quanto mais se tira, maior fica?', r: 'buraco' },
-    { p: 'Tem capa mas não lê?', r: 'livro' }
+    { p: 'O que cai em pé e corre deitado?', r: 'chuva' }, { p: 'O que tem dentes mas não morde?', r: 'pente' },
+    { p: 'Quanto mais se tira, maior fica?', r: 'buraco' }, { p: 'O que tem capa mas não lê?', r: 'livro' },
+    { p: 'O que anda com os pés na cabeça?', r: 'piolho' }, { p: 'O que tem pescoço mas não tem cabeça?', r: 'garrafa' },
+    { p: 'O que sobe quando a chuva desce?', r: 'guarda-chuva' }, { p: 'O que quanto mais seca, mais molhada fica?', r: 'toalha' }
 ];
 
 const numId = (j) => String(j || '').split('@').at(0).split(':').at(0);
@@ -28,27 +58,41 @@ const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').fil
 const tabTxt = (b) => `${b} | ${b} | ${b}\n${b} | ${b} | ${b}\n${b} | ${b} | ${b}`;
 const winVelha = (b, s) => (b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s);
 
+function montarPerguntaQuiz(s) {
+    if (!s.usadas) s.usadas = [];
+    if (s.usadas.length >= bancoQuiz.length) s.usadas = [];
+    let idx;
+    do { idx = Math.floor(Math.random() * bancoQuiz.length); } while (s.usadas.includes(idx));
+    s.usadas.push(idx);
+    const q = bancoQuiz[idx], textoCerta = q.op[q.c];
+    const emb = [...q.op].sort(() => Math.random() - 0.5), letras = ['a', 'b', 'c', 'd'];
+    return { p: `${q.p}\n\nA) ${emb}\nB) ${emb}\nC) ${emb}\nD) ${emb}`, r: letras[emb.indexOf(textoCerta)], rTexto: norm(textoCerta) };
+}
+
 async function enviarRodadaSala(sock, from) {
     const s = salas.get(from);
     if (!s) return;
     clearTimeout(s.timer);
     if (s.tipo === 'matamata') {
-        const item = emojisMM[Math.floor(Math.random() * emojisMM.length)];
-        s.atual = item; s.atirador = null;
+        if (!s.emojisUsados) s.emojisUsados = [];
+        if (s.emojisUsados.length >= emojisMM.length) s.emojisUsados = [];
+        let idx;
+        do { idx = Math.floor(Math.random() * emojisMM.length); } while (s.emojisUsados.includes(idx));
+        s.emojisUsados.push(idx);
+        const item = emojisMM[idx]; s.atual = item; s.atirador = null;
         const vivos = [...s.jogadores.entries()].filter(([, v]) => v > 0);
         const lista = vivos.map(([j, v]) => `➣ @${numId(j)} (${'❤️'.repeat(v)})`).join('\n');
-        await sock.sendMessage(from, { text: `⚔️ *RODADA MATA-MATA!*\n\n❓ *QUAL É O NOME DESTE EMOJI?*\n\n👉  ${item.e}  👈\n\n👥 *SOBREVIVENTES:*\n${lista}`, mentions: vivos.map(([j]) => j) });
-        return;
+        return sock.sendMessage(from, { text: `⚔️ *RODADA MATA-MATA!*\n\n❓ *QUAL É O NOME DESTE EMOJI?*\n\n👉  ${item.e}  👈\n\n_Responda com: *!resposta nome_do_emoji*_\n\n👥 *SOBREVIVENTES:*\n${lista}`, mentions: vivos.map(([j]) => j) });
     }
     if (s.tipo === 'matematica') {
-        const a = Math.floor(Math.random() * 40) + 10, b = Math.floor(Math.random() * 20) + 5;
-        s.atual = { p: `Quanto é *${a} + ${b}*?`, r: String(a + b) };
+        const a = Math.floor(Math.random() * 50) + 10, b = Math.floor(Math.random() * 30) + 5, c = a + b;
+        const opts = [c, c + 4, c - 3, c + 9].sort(() => Math.random() - 0.5), letras = ['a', 'b', 'c', 'd'];
+        s.atual = { p: `Quanto é *${a} + ${b}*?\n\nA) ${opts}\nB) ${opts}\nC) ${opts}\nD) ${opts}`, r: letras[opts.indexOf(c)], rTexto: String(c) };
     } else if (s.tipo === 'charada') {
-        s.atual = charadas[Math.floor(Math.random() * charadas.length)];
-    } else {
-        s.atual = quiz[Math.floor(Math.random() * quiz.length)];
-    }
-    await sock.sendMessage(from, { text: `🎮 *${s.tipo.toUpperCase()} (30s | +10 pts | Meta: 100)*\n\n❓ ${s.atual.p}\n\n_Inscritos: responda com *!resposta sua_resposta*_` }).catch(() => {});
+        const ch = charadas[Math.floor(Math.random() * charadas.length)];
+        s.atual = { p: ch.p, r: norm(ch.r), rTexto: norm(ch.r) };
+    } else { s.atual = montarPerguntaQuiz(s); }
+    await sock.sendMessage(from, { text: `🎮 *${s.tipo.toUpperCase()} (30s | +10 pts | Meta: 100)*\n\n❓ ${s.atual.p}\n\n_Responda com: *!resposta letra_ou_texto*_` }).catch(() => {});
     s.timer = setTimeout(() => { if (salas.has(from) && salas.get(from).fase === 'jogando') enviarRodadaSala(sock, from); }, 30000);
 }
 
@@ -58,9 +102,8 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
 
     if (['matamata', 'quiz', 'matematica', 'charada'].includes(cmd)) {
         if (!from.endsWith('@g.us')) return reply(`Use *!${cmd}* dentro de um grupo!`);
-        salas.set(from, { tipo: cmd, fase: 'inscricao', jogadores: new Map(), atual: null, atirador: null, timer: null });
-        const extra = cmd === 'matamata' ? ' (cada jogador começa com *4 vidas ❤️❤️❤️❤️*)' : ' (acertos valem *+10 pts*, meta *100 pts*)';
-        return reply(`🎮🔥 *SALA DE ${cmd.toUpperCase()} ABERTA!* 🔥🎮\n\n📝 Digite *!up* para participar${extra}.\n👑 *ADM/Dono:* digite *!comecar* para iniciar!`);
+        salas.set(from, { tipo: cmd, fase: 'inscricao', jogadores: new Map(), atual: null, atirador: null, timer: null, usadas: [], emojisUsados: [] });
+        return reply(`🎮🔥 *SALA DE ${cmd.toUpperCase()} ABERTA!* 🔥🎮\n\n📝 Digite *!up* para entrar${cmd === 'matamata' ? ' (4 vidas ❤️❤️❤️❤️)' : ''}.\n👑 *ADM/Dono:* digite *!comecar* para iniciar!`);
     }
     if (cmd === 'up') {
         const s = salas.get(from);
@@ -68,90 +111,17 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         if (s.jogadores.has(sender)) return reply('Você já está inscrito(a)!');
         s.jogadores.set(sender, 4);
         const lista = [...s.jogadores.keys()].map(j => `➣ @${numId(j)}${s.tipo === 'matamata' ? ' (❤️❤️❤️❤️)' : ''}`).join('\n');
-        return sock.sendMessage(from, { text: `✅ @${idUser} entrou no *${s.tipo.toUpperCase()}*!\n\n👥 *INSCRITOS (${s.jogadores.size}):*\n${lista}\n\n_ADM/Dono: digite *!comecar* para iniciar!_`, mentions: [...s.jogadores.keys()] });
+        return sock.sendMessage(from, { text: `✅ @${idUser} entrou no *${s.tipo.toUpperCase()}*!\n\n👥 *INSCRITOS (${s.jogadores.size}):*\n${lista}\n\n_ADM/Dono: digite *!comecar*_`, mentions: [...s.jogadores.keys()] });
     }
     if (cmd === 'comecar') {
         const s = salas.get(from);
         if (!s || s.fase !== 'inscricao') return reply('Abra uma sala primeiro com *!matamata* ou *!quiz*!');
-        if (!isAdmin && !isDono) return reply('🛡️ Apenas *Admins* ou *Dono* podem usar *!comecar*!');
-        if (s.jogadores.size < 2) return reply('Precisa de pelo menos *2 participantes* (*!up*) para começar!');
-        s.fase = 'jogando';
-        await enviarRodadaSala(sock, from);
-        return true;
-    }
-    if (cmd === 'matar') {
-        const s = salas.get(from);
-        if (!s || s.tipo !== 'matamata' || s.fase !== 'jogando') return reply('Nenhum Mata-Mata ativo.');
-        if (s.atirador !== sender) return reply('⏳ Acerte o nome do emoji primeiro!');
-        const ctx = msg.message?.extendedTextMessage?.contextInfo;
-        const alvo = ctx?.mentionedJid?.at(0) || ctx?.participant;
-        if (!alvo || !s.jogadores.has(alvo) || s.jogadores.get(alvo) <= 0 || alvo === sender) return reply('Marque um oponente vivo! Ex: *!matar @user*');
-        const vidas = s.jogadores.get(alvo) - 1;
-        s.jogadores.set(alvo, vidas); s.atirador = null; s.atual = null;
-        db.placar[sender] = (db.placar[sender] || 0) + 10; salvarDB();
-        const pts = db.placar[sender];
-        await sock.sendMessage(from, { text: `💥🔫 @${idUser} atacou @${numId(alvo)} (${vidas > 0 ? '❤️'.repeat(vidas) : 'ELIMINADO 💀'})!\n⭐ @${idUser}: *+10 pts* (Total: *${pts}/100*)`, mentions: [sender, alvo] });
-        if (pts >= 100) { salas.delete(from); return sock.sendMessage(from, { text: `🏆 *FIM DE JOGO!* @${idUser} atingiu *100 PONTOS*!`, mentions: [sender] }); }
-        const vivos = [...s.jogadores.entries()].filter(([, v]) => v > 0);
-        if (vivos.length <= 1) {
-            const campJid = vivos.at(0)?.at(0) || sender;
-            salas.delete(from);
-            return sock.sendMessage(from, { text: `👑 *SOBREVIVENTE VENCEDOR:* @${numId(campJid)}!`, mentions: [campJid] });
-        }
-        setTimeout(() => enviarRodadaSala(sock, from), 2500);
-        return true;
+        if (!isAdmin && !isDono) return reply('🛡️ Apenas *Admins* ou *Dono* podem iniciar!');
+        if (s.jogadores.size < 2) return reply('Precisa de pelo menos *2 inscritos* (*!up*)!');
+        s.fase = 'jogando'; await enviarRodadaSala(sock, from); return true;
     }
     if (cmd === 'resposta' || cmd === 'r') {
         const s = salas.get(from);
-        if (!s || s.tipo === 'matamata' || s.fase !== 'jogando' || !s.atual) return reply('Nenhum Quiz ativo! Use *!quiz* -> *!up* -> *!comecar*.');
-        if (!s.jogadores.has(sender)) return reply('⚠️ Você não entrou na partida! Aguarde a próxima sala.');
-        if (norm(argTexto) === norm(s.atual.r)) {
-            clearTimeout(s.timer); s.atual = null;
-            db.placar[sender] = (db.placar[sender] || 0) + 10; salvarDB();
-            const pts = db.placar[sender];
-            if (pts >= 100) { salas.delete(from); return sock.sendMessage(from, { text: `🏆 *FIM DE JOGO!* @${idUser} venceu com *${pts} pts*!`, mentions: [sender] }); }
-            await sock.sendMessage(from, { text: `✅ @${idUser} acertou! *+10 pts* (*${pts}/100*)\n⚡ _Próxima pergunta em 3s..._`, mentions: [sender] });
-            setTimeout(() => enviarRodadaSala(sock, from), 3000);
-            return true;
-        }
-        return reply('❌ Resposta errada!');
-    }
-    if (cmd === 'velha') {
-        const ctx = msg.message?.extendedTextMessage?.contextInfo, adv = ctx?.mentionedJid?.at(0) || ctx?.participant;
-        if (!adv || adv === sender) return reply('Ex: *!velha @amigo*');
-        const tab = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣'];
-        velhas.set(from, { p1: sender, p2: adv, vez: sender, tab });
-        return sock.sendMessage(from, { text: `⭕❌ *VELHA*\n\n${tabTxt(tab)}\n\n👉 Vez: @${idUser} (*!jogar 5*)`, mentions: [sender, adv] });
-    }
-    if (cmd === 'jogar') {
-        const v = velhas.get(from);
-        if (!v || sender !== v.vez) return reply('Aguarde sua vez ou use *!velha @amigo*.');
-        const pos = parseInt(argTexto, 10) - 1;
-        if (isNaN(pos) || pos < 0 || pos > 8 || v.tab[pos] === '❌' || v.tab[pos] === '⭕') return reply('Escolha livre de 1 a 9!');
-        const s = sender === v.p1 ? '❌' : '⭕'; v.tab[pos] = s;
-        if (winVelha(v.tab, s)) { velhas.delete(from); db.placar[sender] = (db.placar[sender] || 0) + 10; salvarDB(); return sock.sendMessage(from, { text: `🎉 *VITÓRIA!* @${idUser} (*+10 pts*)\n\n${tabTxt(v.tab)}`, mentions: [sender] }); }
-        if (!v.tab.some(c => c !== '❌' && c !== '⭕')) { velhas.delete(from); return reply(`🤝 *EMPATE!*\n\n${tabTxt(v.tab)}`); }
-        v.vez = sender === v.p1 ? v.p2 : v.p1;
-        return sock.sendMessage(from, { text: `⭕❌ *VELHA*\n\n${tabTxt(v.tab)}\n\n👉 Vez: @${numId(v.vez)}`, mentions: [v.vez] });
-    }
-    if (cmd === 'rank') { const l = Object.entries(db.placar).sort((a, b) => b - a).slice(0, 10); return l.length ? sock.sendMessage(from, { text: `🏆 *RANKING*\n\n${l.map(([j, p], i) => `${i + 1}º ➣ @${numId(j)} — *${p} pts*`).join('\n')}`, mentions: l.map(x => x.at(0)) }) : reply('📊 Ranking vazio!'); }
-    if (cmd === 'parar') { if (!isAdmin && !isDono) return reply('🛡️ Apenas Admins ou Dono.'); if (salas.has(from)) { clearTimeout(salas.get(from).timer); salas.delete(from); } velhas.delete(from); return reply('🛑 Jogo encerrado!'); }
-    if (cmd === 'dado') return reply(`🎲 Dado: *${Math.floor(Math.random() * 6) + 1}*`);
-    }
-function checarEmojiMataMata(sock, msg, from, sender) {
-    const s = salas.get(from);
-    if (!s || s.tipo !== 'matamata' || s.fase !== 'jogando' || !s.atual || s.atirador || !s.jogadores.has(sender) || s.jogadores.get(sender) <= 0) return false;
-    const m = msg.message?.ephemeralMessage?.message || msg.message || {};
-    const palpite = norm(m.conversation || m.extendedTextMessage?.text || '');
-    if (palpite && s.atual.n.includes(palpite)) {
-        const nomeCerto = s.atual.n.at(0);
-        s.atirador = sender; s.atual = null;
-        sock.sendMessage(from, { text: `⚡🎯 @${numId(sender)} *ACERTOU (${nomeCerto.toUpperCase()}) PRIMEIRO!*\n\n🔫 Digite *!matar @user* para descontar 1 vida!`, mentions: [sender] }).catch(() => {});
-        return true;
-    }
-    return false;
-}
-
-module.exports = { gerenciarJogos, checarEmojiMataMata };
-
-
+        if (!s || s.fase !== 'jogando' || !s.atual) return reply('Nenhum jogo rodando! Inicie com *!matamata* ou *!quiz* -> *!up* -> *!comecar*.');
+        if (!s.jogadores.has(sender)) return reply('⚠️ Você não entrou nesta partida!');
+        const palpite = norm(argTexto);
