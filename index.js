@@ -4,27 +4,26 @@ const QRCode = require('qrcode');
 const pino = require('pino');
 const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } = require('@whiskeysockets/baileys');
 const { responderComando, getCfg } = require('./comandos');
+require('./database');
 
 const PORT = process.env.PORT || 3000;
 let qrAtual = null;
 let statusBot = 'Iniciando sistema...';
 
 http.createServer(async (req, res) => {
-    if (req.url === '/ping') {
-        res.writeHead(200, { 'Content-Type': 'text/plain' });
-        return res.end('OK');
-    }
+    if (req.url === '/ping') { res.writeHead(200); return res.end('OK'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (qrAtual) {
-        const qrImg = await QRCode.toDataURL(qrAtual);
-        return res.end(`<html><head><meta http-equiv="refresh" content="15"><title>Conectar Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code no WhatsApp</h2><img src="${qrImg}" style="width:280px;border-radius:12px;background:#fff;padding:10px"/><p>${statusBot}</p></body></html>`);
+        const img = await QRCode.toDataURL(qrAtual);
+        return res.end(`<html><head><meta http-equiv="refresh" content="15"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code</h2><img src="${img}" style="width:280px;background:#fff;padding:10px;border-radius:12px"/><p>${statusBot}</p></body></html>`);
     }
-    return res.end(`<html><head><meta http-equiv="refresh" content="10"><title>Status Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
+    return res.end(`<html><head><meta http-equiv="refresh" content="10"></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
 }).listen(PORT, () => console.log(`Servidor HTTP na porta ${PORT}`));
 
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 async function iniciarBot() {
+    const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
     const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
@@ -38,23 +37,13 @@ async function iniciarBot() {
 
     sock.ev.on('creds.update', saveCreds);
 
-    sock.ev.on('connection.update', async (update) => {
-        const { connection, lastDisconnect, qr } = update;
-        if (qr) {
-            qrAtual = qr;
-            statusBot = 'Aguardando leitura do QR Code...';
-            console.log('Novo QR Code gerado!');
-        }
-        if (connection === 'open') {
-            qrAtual = null;
-            statusBot = '✅ Bot Online e Blindado 24/7!';
-            console.log('✅ Bot conectado com sucesso!');
-        }
+    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+        if (qr) { qrAtual = qr; statusBot = 'Aguardando leitura do QR Code...'; }
+        if (connection === 'open') { qrAtual = null; statusBot = '✅ Bot Online e Blindado 24/7!'; console.log('✅ Bot conectado!'); }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
-            console.log('Conexão fechada, código:', code);
             if (code === DisconnectReason.loggedOut || code === 401 || code === 405) {
-                statusBot = 'Sessão expirada. Gerando novo QR Code...';
+                statusBot = 'Gerando novo QR Code...';
                 fs.rmSync('./sessao_bot', { recursive: true, force: true });
                 setTimeout(iniciarBot, 2000);
             } else {
@@ -66,35 +55,31 @@ async function iniciarBot() {
 
     sock.ev.on('call', async (calls) => {
         for (const c of calls) {
-            if (c.status === 'offer' && c.chatId && c.chatId.endsWith('@g.us')) {
-                const cfg = getCfg(c.chatId);
-                if (cfg && cfg.trancarcall) {
-                    try {
-                        await sock.rejectCall(c.id, c.from);
-                        await sock.groupParticipantsUpdate(c.chatId, [c.from], 'remove');
-                        await sock.sendMessage(c.chatId, { text: `📵 *ANTI-CALL ATIVADO!* @${limparId(c.from)} iniciou chamada e foi removido(a).`, mentions: [c.from] });
-                    } catch {}
-                }
+            if (c.status === 'offer' && c.chatId?.endsWith('@g.us') && getCfg(c.chatId)?.trancarcall) {
+                try {
+                    await sock.rejectCall(c.id, c.from);
+                    await sock.groupParticipantsUpdate(c.chatId, [c.from], 'remove');
+                    await sock.sendMessage(c.chatId, { text: `📵 *ANTI-CALL!* @${limparId(c.from)} removido(a).`, mentions: [c.from] });
+                } catch {}
             }
         }
     });
 
-    sock.ev.on('group-participants.update', async (ev) => {
+    sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
         try {
-            const { id, participants, action } = ev;
-            if (!id || !id.endsWith('@g.us')) return;
+            if (!id?.endsWith('@g.us')) return;
             const cfg = getCfg(id);
             if (!cfg.bemvindo) return;
             for (const p of participants) {
                 const jid = typeof p === 'string' ? p : (p.id || '');
                 if (!jid) continue;
                 const tag = `@${limparId(jid)}`;
-                let msgTxt = '';
-                if (action === 'add') msgTxt = (cfg.textoBemVindo || '👋 Bem-vindo(a) @user ao grupo!').replace(/@user/gi, tag);
-                if (action === 'remove') msgTxt = (cfg.textoDespedida || '🚪 @user saiu do grupo.').replace(/@user/gi, tag);
-                if (action === 'promote') msgTxt = (cfg.textoPromover || '👑 @user agora é Administrador!').replace(/@user/gi, tag);
-                if (action === 'demote') msgTxt = (cfg.textoRebaixar || '📉 @user deixou de ser Administrador.').replace(/@user/gi, tag);
-                if (msgTxt) await sock.sendMessage(id, { text: msgTxt, mentions: [jid] });
+                let txt = '';
+                if (action === 'add') txt = (cfg.textoBemVindo || '👋 Bem-vindo(a) @user!').replace(/@user/gi, tag);
+                if (action === 'remove') txt = (cfg.textoDespedida || '🚪 @user saiu.').replace(/@user/gi, tag);
+                if (action === 'promote') txt = (cfg.textoPromover || '👑 @user agora é ADM!').replace(/@user/gi, tag);
+                if (action === 'demote') txt = (cfg.textoRebaixar || '📉 @user rebaixado.').replace(/@user/gi, tag);
+                if (txt) await sock.sendMessage(id, { text: txt, mentions: [jid] });
             }
         } catch {}
     });
@@ -102,8 +87,7 @@ async function iniciarBot() {
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
         if (type !== 'notify') return;
         for (const msg of messages) {
-            if (!msg.message) continue;
-            responderComando(sock, msg).catch(() => {});
+            if (msg.message) responderComando(sock, msg).catch(() => {});
         }
     });
 }
