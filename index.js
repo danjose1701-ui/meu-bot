@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const pino = require('pino');
-const { default: makeWASocket, DisconnectReason, useMultiFileAuthState, Browsers } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const { responderComando, getCfg } = require('./comandos');
 require('./database');
 
@@ -24,8 +24,11 @@ const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replac
 
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
+    const { version } = await fetchLatestBaileysVersion();
+    console.log('Usando WhatsApp Web v:', version.join('.'));
 
     const sock = makeWASocket({
+        version,
         auth: state,
         logger: pino({ level: 'silent' }),
         browser: Browsers.macOS('Desktop'),
