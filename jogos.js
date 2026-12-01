@@ -137,3 +137,6 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
     if (cmd === 'rank') { const l = Object.entries(db.placar).sort((a, b) => b - a).slice(0, 10); return l.length ? sock.sendMessage(from, { text: `🏆 *RANKING*\n\n${l.map(([j, p], i) => `${i + 1}º ➣ @${numId(j)} — *${p} pts*`).join('\n')}`, mentions: l.map(x => x.at(0)) }) : reply('📊 Ranking vazio!'); }
     if (cmd === 'parar') { if (!isAdmin && !isDono) return reply('🛡️ Apenas Admins ou Dono.'); if (salas.has(from)) { clearTimeout(salas.get(from).timer); salas.delete(from); } velhas.delete(from); return reply('🛑 Jogo encerrado!'); }
     if (cmd === 'dado') return reply(`🎲 Dado: *${Math.floor(Math.random() * 6) + 1}*`);
+    }
+module.exports = { gerenciarJogos, checarEmojiMataMata };
+
