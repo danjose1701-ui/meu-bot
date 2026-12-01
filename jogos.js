@@ -50,15 +50,20 @@ const charadas = [
 
 const numId = (j) => String(j || '').split('@').at(0).split(':').at(0);
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('').trim();
-const tabTxt = (b) => `${b} | ${b} | ${b}\n${b} | ${b} | ${b}\n${b} | ${b} | ${b}`;
-const winVelha = (b, s) => (b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s)||(b===s&&b===s&&b===s);
+const tabTxt = (b) => `${b.at(0)} | ${b.at(1)} | ${b.at(2)}\n${b.at(3)} | ${b.at(4)} | ${b.at(5)}\n${b.at(6)} | ${b.at(7)} | ${b.at(8)}`;
+
+function winVelha(b, s) {
+    return (b.at(0)===s&&b.at(1)===s&&b.at(2)===s)||(b.at(3)===s&&b.at(4)===s&&b.at(5)===s)||(b.at(6)===s&&b.at(7)===s&&b.at(8)===s)||
+           (b.at(0)===s&&b.at(3)===s&&b.at(6)===s)||(b.at(1)===s&&b.at(4)===s&&b.at(7)===s)||(b.at(2)===s&&b.at(5)===s&&b.at(8)===s)||
+           (b.at(0)===s&&b.at(4)===s&&b.at(8)===s)||(b.at(2)===s&&b.at(4)===s&&b.at(6)===s);
+}
 
 function montarPergunta(s) {
     if (s.usadas.length >= bancoQuiz.length) s.usadas = [];
     let i; do { i = Math.floor(Math.random() * bancoQuiz.length); } while (s.usadas.includes(i));
     s.usadas.push(i);
     const q = bancoQuiz[i], certa = q.op[q.c], emb = [...q.op].sort(() => Math.random() - 0.5), L = ['a','b','c','d'];
-    return { p: `${q.p}\n\nA) ${emb}\nB) ${emb}\nC) ${emb}\nD) ${emb}`, r: L[emb.indexOf(certa)], rT: norm(certa) };
+    return { p: `${q.p}\n\nA) ${emb.at(0)}\nB) ${emb.at(1)}\nC) ${emb.at(2)}\nD) ${emb.at(3)}`, r: L[emb.indexOf(certa)], rT: norm(certa) };
 }
 
 async function enviarRodada(sock, from) {
@@ -70,7 +75,7 @@ async function enviarRodada(sock, from) {
         const vivos = [...s.jogadores.entries()].filter(([, v]) => v > 0);
         return sock.sendMessage(from, { text: `⚔️ *MATA-MATA!*\n\n❓ *NOME DO EMOJI:* 👉 ${it.e} 👈\n_Responda: *!resposta nome*_\n\n${vivos.map(([j, v]) => `➣ @${numId(j)} (${'❤️'.repeat(v)})`).join('\n')}`, mentions: vivos.map(x => x.at(0)) });
     }
-    if (s.tipo === 'matematica') { const a = Math.floor(Math.random()*50)+10, b = Math.floor(Math.random()*30)+5, c = a+b, op = [c,c+4,c-3,c+9].sort(()=>Math.random()-0.5), L=['a','b','c','d']; s.atual = { p: `Quanto é *${a} + ${b}*?\n\nA) ${op}\nB) ${op}\nC) ${op}\nD) ${op}`, r: L[op.indexOf(c)], rT: String(c) }; }
+    if (s.tipo === 'matematica') { const a = Math.floor(Math.random()*50)+10, b = Math.floor(Math.random()*30)+5, c = a+b, op = [c,c+4,c-3,c+9].sort(()=>Math.random()-0.5), L=['a','b','c','d']; s.atual = { p: `Quanto é *${a} + ${b}*?\n\nA) ${op.at(0)}\nB) ${op.at(1)}\nC) ${op.at(2)}\nD) ${op.at(3)}`, r: L[op.indexOf(c)], rT: String(c) }; }
     else if (s.tipo === 'charada') { const ch = charadas[Math.floor(Math.random()*charadas.length)]; s.atual = { p: ch.p, r: norm(ch.r), rT: norm(ch.r) }; }
     else s.atual = montarPergunta(s);
     await sock.sendMessage(from, { text: `🎮 *${s.tipo.toUpperCase()} (30s | Meta: 100)*\n\n❓ ${s.atual.p}\n\n_Use: *!resposta letra_ou_texto*_` }).catch(() => {});
@@ -94,7 +99,3 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         const ctx = msg.message?.extendedTextMessage?.contextInfo, alvo = ctx?.mentionedJid?.at(0) || ctx?.participant;
         if (!alvo || !s.jogadores.has(alvo) || s.jogadores.get(alvo) <= 0 || alvo === sender) return reply('Marque um oponente vivo!');
         const v = s.jogadores.get(alvo) - 1; s.jogadores.set(alvo, v); s.atirador = null; db.placar[sender] = (db.placar[sender]||0)+10; salvarDB(); const pts = db.placar[sender];
-        await sock.sendMessage(from, { text: `💥 @${idU} atacou @${numId(alvo)} (${v>0?'❤️'.repeat(v):'ELIMINADO 💀'})! *+10 pts* (*${pts}/100*)`, mentions: [sender, alvo] });
-        }
-module.exports = { gerenciarJogos };
-
