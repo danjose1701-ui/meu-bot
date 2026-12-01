@@ -100,9 +100,16 @@ async function responderComando(sock, msg) {
             try {
                 const meta = await getMetaRapida(sock, from);
                 const partUser = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && idsSender.includes(x)));
-                isAdmin = Boolean(partUser && (partUser.admin === 'admin' || partUser.admin === 'superadmin'));
-                if (partUser && configBot.donos.includes(limparId(partUser.phoneNumber || partUser.id))) isDono = true;
-                const partBot = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && (x === botNum || x === botLid)));
+                if (partUser) {
+                    isAdmin = (partUser.admin === 'admin' || partUser.admin === 'superadmin');
+                    const realUserNum = limparId(partUser.phoneNumber || partUser.id);
+                    if (configBot.donos.includes(realUserNum)) {
+                        isDono = true;
+                        if (partUser.lid) donosLids.add(limparId(partUser.lid));
+                    }
+                }
+                const idsBot = [botNum, botLid, ...configBot.donos].filter(Boolean);
+                const partBot = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && idsBot.includes(x)));
                 isBotAdmin = Boolean(partBot && (partBot.admin === 'admin' || partBot.admin === 'superadmin'));
             } catch {}
             if (!isBotAdmin && !isDono) return;
