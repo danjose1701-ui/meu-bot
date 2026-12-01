@@ -25,7 +25,6 @@ http.createServer(async (req, res) => {
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 async function iniciarBot() {
-    await carregarDB();
     const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
