@@ -84,6 +84,6 @@ async function responderComando(sock, msg) {
         if (cmd === 'clima') { const r = await fetch(`https://wttr.in{encodeURIComponent(arg||'Luanda')}?format=3`); return reply(`☀️ ${await r.text()}`); }
         if (cmd === 'calcular') { const e = arg.replace(/[^0-9+\-*/().%\s]/g, ''); return e ? reply(`🧮 *${Function(`"use strict";return(${e})`)()}*`) : reply('Ex: *!calcular 10*5*'); }
         if (cmd === 'qr') { return arg ? sock.sendMessage(from, { image: { url: `https://qrserver.com{encodeURIComponent(arg)}` } }) : reply('Ex: *!qr texto*'); }
-    } catch (e) { console.error(e); }
+       } catch (e) { sock.sendMessage(from, { text: 'Erro: ' + e.message }).catch(() => {}); }
 }
 module.exports = { responderComando, getCfg };
