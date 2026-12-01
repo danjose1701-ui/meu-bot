@@ -2,6 +2,8 @@ const { configBot, getMenus } = require('./config');
 const { db, salvarDB } = require('./database');
 const { executarGrupo, verificarModeracao } = require('./grupo');
 const { gerenciarJogos, checarEmojiMataMata } = require('./jogos');
+const { executarTodosMenus } = require('./extras_core');
+
 
 let executarMidia = async () => null, executarExtras = async () => null, gerenciarNovos = async () => null, gerenciarDiversao = async () => null, gerenciarSuperCmds = async () => null, checarAfk = () => {};
 try { executarMidia = require('./midia').executarMidia || executarMidia; } catch {}
@@ -94,6 +96,8 @@ async function responderComando(sock, msg) {
             if (!['on','off'].includes(modo)) return reply(`Use: *${p}privacidade on* ou *${p}privacidade off*`);
             if (isGrupo) { cfgGrupo.privacidadeOn = (modo === 'on'); salvarDB(); return reply(modo === 'on' ? '🔒 *PRIVACIDADE ON:* Apenas o Dono usa o bot.' : '🔓 *PRIVACIDADE OFF:* Membros liberados.'); }
             return reply('Use dentro de um grupo.');
+            if (await executarTodosMenus(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
+
         }
 
         const cmdsAdminOnly = ['ban','add','promover','rebaixar','warn','apagar','abrir','fechar','mutar','trancarcall','anticall','bemvindo','despedida','setbemvindo','setdespedida','marcar','tagall','todos','bc','linkgp','resetlink','limpargrupo','limparchat','limpatela','limpar'];
