@@ -95,3 +95,6 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         if (!alvo || !s.jogadores.has(alvo) || s.jogadores.get(alvo) <= 0 || alvo === sender) return reply('Marque um oponente vivo!');
         const v = s.jogadores.get(alvo) - 1; s.jogadores.set(alvo, v); s.atirador = null; db.placar[sender] = (db.placar[sender]||0)+10; salvarDB(); const pts = db.placar[sender];
         await sock.sendMessage(from, { text: `💥 @${idU} atacou @${numId(alvo)} (${v>0?'❤️'.repeat(v):'ELIMINADO 💀'})! *+10 pts* (*${pts}/100*)`, mentions: [sender, alvo] });
+        }
+module.exports = { gerenciarJogos };
+
