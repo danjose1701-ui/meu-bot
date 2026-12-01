@@ -87,3 +87,5 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     if (cmd === 'fechar') { await sock.groupSettingUpdate(from, 'announcement'); return reply('🔒 *Grupo fechado!*'); }
     if (cmd === 'apagar') { if (!ctx?.stanzaId) return reply('Responda com *!apagar*'); await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: ctx.stanzaId, participant: ctx.participant } }); return true; }
     if (cmd === 'todos') { const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id); return sock.sendMessage(from, { text: `📢 *CHAMADA EM FILA:*\n\n${ids.map(j => `➣ @${limparId(j)}`).join('\n')}`, mentions: ids }); }
+}
+module.exports = { executarGrupo, verificarModeracao, enviarCartao };
