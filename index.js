@@ -28,7 +28,7 @@ const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replac
 async function iniciarBot() {
     await carregarDB();
     const { state, saveCreds } = await useRedisAuthState();
-    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: }));
+    const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
         version,
