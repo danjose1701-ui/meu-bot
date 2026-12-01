@@ -1,8 +1,8 @@
 const http = require('http');
+const fs = require('fs');
 const QRCode = require('qrcode');
 const pino = require('pino');
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
-const { useRedisAuthState, limparSessaoRedis } = require('./redisAuth');
+const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } = require('@whiskeysockets/baileys');
 const { responderComando, getCfg } = require('./comandos');
 const { carregarDB } = require('./database');
 
@@ -27,7 +27,7 @@ const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replac
 
 async function iniciarBot() {
     await carregarDB();
-    const { state, saveCreds } = await useRedisAuthState();
+    const { state, saveCreds } = await useMultiFileAuthState('./sessao_bot');
     const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
@@ -58,7 +58,7 @@ async function iniciarBot() {
             console.log('Conexão fechada, código:', code);
             if (code === DisconnectReason.loggedOut || code === 401 || code === 405) {
                 statusBot = 'Sessão expirada. Gerando novo QR Code...';
-                await limparSessaoRedis().catch(() => {});
+                fs.rmSync('./sessao_bot', { recursive: true, force: true });
                 setTimeout(iniciarBot, 2000);
             } else {
                 statusBot = `Reconectando... (${code || 'rede'})`;
