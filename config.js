@@ -1,14 +1,19 @@
+const { db } = require('./database');
+
 const configBot = {
-    nome: 'Bot do Utilizador',
+    nome: 'Bot utilizado',
     prefixo: '!',
-    donos: ['244923456789'], // Coloque seu número com DDI (ex: 2449...)
-    fotoMenu: 'https://unsplash.com'
+    donos: ['244952807887'],
+    fotoBot: 'https://unsplash.com'
 };
 
+function getPrefixo() { return db.prefixo || configBot.prefixo; }
+function getFotoBot() { return db.fotoBot || configBot.fotoBot; }
+
 function getMenus() {
-    const p = configBot.prefixo;
-    const topo = `╔═══❖•ೋ° °ೋ•❖═══╗\n   ⚡ *${configBot.nome.toUpperCase()}* ⚡\n╚═══❖•ೋ° °ೋ•❖═══╝`;
-    const base = `\n╠═════════════════════╣\n║ 👑 *Sistema:* ${configBot.nome}\n║ 🔹 *Prefixo:* [ ${p} ]\n╚═════════════════════╝`;
+    const p = getPrefixo();
+    const topo = `╔═══❖•ೋ° °ೋ•❖═══╗\n    ⚡ *${configBot.nome.toUpperCase()}* ⚡\n╚═══❖•ೋ° °ೋ•❖═══╝`;
+    const base = `\n╠═════════════════════╣\n║ 👑 *Bot:* ${configBot.nome}\n║ 🔹 *Prefixo:* [ ${p} ]\n╚═════════════════════╝`;
 
     return {
         principal: `${topo}
@@ -37,47 +42,43 @@ function getMenus() {
 ║ 👑 ➣ *${p}promover @user*
 ║ 📉 ➣ *${p}rebaixar @user*
 ║ ⚠️ ➣ *${p}warn @user*
-║ 🔇 ➣ *${p}mutar 10*
+║ 🔇 ➣ *${p}mutar minutos*
 ║ 🔓 ➣ *${p}abrir* / *${p}fechar*
 ║ 🗑️ ➣ *${p}apagar*${base}`,
 
         grupo: `${topo}
 ╠══ ✦ *GESTÃO DE GRUPO* ✦ ══╣
-║ 📢 ➣ *${p}todos texto*
+║ 📢 ➣ *${p}todos*
 ║ 📣 ➣ *${p}marcar texto*
-║ 📨 ➣ *${p}bc comunicado*
-║ 🧹 ➣ *${p}limpargrupo*
+║ 📨 ➣ *${p}bcgeral texto*
+║ 🧹 ➣ *${p}limpachat*
 ║ 🔗 ➣ *${p}linkgp* / *${p}resetlink*
 ║ 📜 ➣ *${p}regras*
-║ 📊 ➣ *${p}infogrupo*
-║ ✏️ ➣ *${p}setbemvindo texto*
-║ ✏️ ➣ *${p}setdespedida texto*${base}`,
+║ 📊 ➣ *${p}infogp*${base}`,
 
         jogo: `${topo}
 ╠══ ✦ *ARENA DE JOGOS (100 PTS)* ✦ ══╣
-║ ⚔️ ➣ *${p}matamata* (4 vidas)
+║ ⚔️ ➣ *${p}matamata*
 ║ ❓ ➣ *${p}quiz*
 ║ ➗ ➣ *${p}matematica*
 ║ 🧩 ➣ *${p}charada*
-║ 📝 ➣ *${p}up* (entrar na sala)
-║ ▶️ ➣ *${p}comecar* (ADM/Dono)
+║ 📝 ➣ *${p}up* / ▶️ *${p}comecar*
 ║ 🔫 ➣ *${p}matar @user*
 ║ 💡 ➣ *${p}resposta texto*
-║ ⭕ ➣ *${p}velha @amigo*
-║ 🎯 ➣ *${p}jogar 1..9*
+║ ⭕ ➣ *${p}velha @amigo* / *${p}jogar 1..9*
 ║ 🏆 ➣ *${p}rank* / *${p}parar*
 ║ 🎲 ➣ *${p}dado* / *${p}moeda*${base}`,
 
         play: `${topo}
-╠══ ✦ *MÍDIA & FIGURINHAS* ✦ ══╣
-║ 🖼️ ➣ *${p}s* / *${p}sticker*
-║ 📸 ➣ *${p}toimg*
-║ 🔊 ➣ *${p}tts texto*${base}`,
+╠══ ✦ *MÍDIA & STICKERS* ✦ ══╣
+║ 🖼️ ➣ *${p}s* (foto/vídeo em sticker)
+║ 📸 ➣ *${p}toimg* (sticker em foto)
+║ 🔊 ➣ *${p}tts texto* (texto em voz)${base}`,
 
         ferramentas: `${topo}
-╠══ ✦ *FERRAMENTAS & IA* ✦ ══╣
+╠══ ✦ *FERRAMENTAS & PESQUISA* ✦ ══╣
 ║ 🤖 ➣ *${p}ia pergunta*
-║ 🌐 ➣ *${p}traduzir texto*
+║ 🌐 ➣ *${p}traduzir idioma texto*
 ║ ☀️ ➣ *${p}clima cidade*
 ║ 🧮 ➣ *${p}calcular conta*
 ║ 📱 ➣ *${p}qr texto*${base}`,
@@ -91,22 +92,27 @@ function getMenus() {
 ║ 🎰 ➣ *${p}apostar valor*${base}`,
 
         diversao: `${topo}
-╠══ ✦ *DIVERSÃO & INTERAÇÃO* ✦ ══╣
+╠══ ✦ *DIVERSÃO & AUSÊNCIA* ✦ ══╣
 ║ ✊ ➣ *${p}ppt pedra/papel/tesoura*
 ║ 💤 ➣ *${p}afk motivo*${base}`,
 
         info: `${topo}
-╠══ ✦ *INFORMAÇÕES DO SISTEMA* ✦ ══╣
+╠══ ✦ *INFORMAÇÕES DO BOT* ✦ ══╣
 ║ 🏓 ➣ *${p}ping*
-║ ℹ️ ➣ *${p}infogrupo*${base}`,
+║ ℹ️ ➣ *${p}infbot*${base}`,
 
         dono: `${topo}
-╠══ ✦ *PAINEL DO HOSPEDEIRO* ✦ ══╣
+╠══ ✦ *PAINEL DO HOSPEDEIRO & DONO* ✦ ══╣
 ║ 🔒 ➣ *${p}privacidade on/off*
-║ 📋 ➣ *${p}listagrupos*
-║ ✅ ➣ *${p}ativargp* / *${p}desativargp*
-║ 📣 ➣ *${p}bcgeral texto*${base}`
+║ 📋 ➣ *${p}listagrupo*
+║ ⛔ ➣ *${p}desativagp 1*
+║ ✅ ➣ *${p}ativagp 1*
+║ 📣 ➣ *${p}bcgeral texto*
+║ ✏️ ➣ *${p}setbemvindo texto*
+║ ✏️ ➣ *${p}setdespedida texto*
+║ 🖼️ ➣ *${p}setfotobot* (responda foto)
+║ ⚙️ ➣ *${p}setprefixo !*${base}`
     };
 }
 
-module.exports = { configBot, getMenus };
+module.exports = { configBot, getMenus, getPrefixo, getFotoBot };
