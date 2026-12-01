@@ -16,102 +16,16 @@ function getMenus() {
     const base = `\n╠═════════════════════╣\n║ 👑 *Bot:* ${configBot.nome}\n║ 🔹 *Prefixo:* [ ${p} ]\n╚═════════════════════╝`;
 
     return {
-        principal: `${topo}
-╠══ ✦ *CENTRAL DE MENUS* ✦ ══╣
-║ 🛡️ ➣ *${p}menuadmin*
-║ 👥 ➣ *${p}menugrupo*
-║ 🎮 ➣ *${p}menujogo*
-║ 🎵 ➣ *${p}menuplay*
-║ 🛠️ ➣ *${p}menuferramentas*
-║ 💰 ➣ *${p}menueconomia*
-║ 🎭 ➣ *${p}menudiversao*
-║ ℹ️ ➣ *${p}menuinfo*
-║ 👑 ➣ *${p}menudono*${base}`,
-
-        admin: `${topo}
-╠══ ✦ *MODERAÇÃO & SEGURANÇA* ✦ ══╣
-║ 🔗 ➣ *${p}antilink on/off*
-║ 🤬 ➣ *${p}antipalavrao on/off*
-║ 🔞 ➣ *${p}anti+18 on/off*
-║ 🚫 ➣ *${p}antisticker on/off*
-║ 📵 ➣ *${p}anticall on/off*
-║ 👋 ➣ *${p}bemvindo on/off*
-║ 🚪 ➣ *${p}despedida on/off*
-║ 🔨 ➣ *${p}ban @user*
-║ ➕ ➣ *${p}add 2449...*
-║ 👑 ➣ *${p}promover @user*
-║ 📉 ➣ *${p}rebaixar @user*
-║ ⚠️ ➣ *${p}warn @user*
-║ 🔇 ➣ *${p}mutar minutos*
-║ 🔓 ➣ *${p}abrir* / *${p}fechar*
-║ 🗑️ ➣ *${p}apagar*${base}`,
-
-        grupo: `${topo}
-╠══ ✦ *GESTÃO DE GRUPO* ✦ ══╣
-║ 📢 ➣ *${p}todos*
-║ 📣 ➣ *${p}marcar texto*
-║ 📨 ➣ *${p}bcgeral texto*
-║ 🧹 ➣ *${p}limpachat*
-║ 🔗 ➣ *${p}linkgp* / *${p}resetlink*
-║ 📜 ➣ *${p}regras*
-║ 📊 ➣ *${p}infogp*${base}`,
-
-        jogo: `${topo}
-╠══ ✦ *ARENA DE JOGOS (100 PTS)* ✦ ══╣
-║ ⚔️ ➣ *${p}matamata*
-║ ❓ ➣ *${p}quiz*
-║ ➗ ➣ *${p}matematica*
-║ 🧩 ➣ *${p}charada*
-║ 📝 ➣ *${p}up* / ▶️ *${p}comecar*
-║ 🔫 ➣ *${p}matar @user*
-║ 💡 ➣ *${p}resposta texto*
-║ ⭕ ➣ *${p}velha @amigo* / *${p}jogar 1..9*
-║ 🏆 ➣ *${p}rank* / *${p}parar*
-║ 🎲 ➣ *${p}dado* / *${p}moeda*${base}`,
-
-        play: `${topo}
-╠══ ✦ *MÍDIA & STICKERS* ✦ ══╣
-║ 🖼️ ➣ *${p}s* (foto/vídeo em sticker)
-║ 📸 ➣ *${p}toimg* (sticker em foto)
-║ 🔊 ➣ *${p}tts texto* (texto em voz)${base}`,
-
-        ferramentas: `${topo}
-╠══ ✦ *FERRAMENTAS & PESQUISA* ✦ ══╣
-║ 🤖 ➣ *${p}ia pergunta*
-║ 🌐 ➣ *${p}traduzir idioma texto*
-║ ☀️ ➣ *${p}clima cidade*
-║ 🧮 ➣ *${p}calcular conta*
-║ 📱 ➣ *${p}qr texto*${base}`,
-
-        economia: `${topo}
-╠══ ✦ *ECONOMIA & BANCO* ✦ ══╣
-║ 💵 ➣ *${p}saldo*
-║ 🎁 ➣ *${p}diario*
-║ 💼 ➣ *${p}trabalhar*
-║ 💸 ➣ *${p}pix @user valor*
-║ 🎰 ➣ *${p}apostar valor*${base}`,
-
-        diversao: `${topo}
-╠══ ✦ *DIVERSÃO & AUSÊNCIA* ✦ ══╣
-║ ✊ ➣ *${p}ppt pedra/papel/tesoura*
-║ 💤 ➣ *${p}afk motivo*${base}`,
-
-        info: `${topo}
-╠══ ✦ *INFORMAÇÕES DO BOT* ✦ ══╣
-║ 🏓 ➣ *${p}ping*
-║ ℹ️ ➣ *${p}infbot*${base}`,
-
-        dono: `${topo}
-╠══ ✦ *PAINEL DO HOSPEDEIRO & DONO* ✦ ══╣
-║ 🔒 ➣ *${p}privacidade on/off*
-║ 📋 ➣ *${p}listagrupo*
-║ ⛔ ➣ *${p}desativagp 1*
-║ ✅ ➣ *${p}ativagp 1*
-║ 📣 ➣ *${p}bcgeral texto*
-║ ✏️ ➣ *${p}setbemvindo texto*
-║ ✏️ ➣ *${p}setdespedida texto*
-║ 🖼️ ➣ *${p}setfotobot* (responda foto)
-║ ⚙️ ➣ *${p}setprefixo !*${base}`
+        principal: `${topo}\n╠══ ✦ *CENTRAL DE MENUS* ✦ ══╣\n║ 🛡️ ➣ *${p}menuadmin*\n║ 👥 ➣ *${p}menugrupo*\n║ 🎮 ➣ *${p}menujogo*\n║ 🎵 ➣ *${p}menuplay*\n║ 🛠️ ➣ *${p}menuferramentas*\n║ 💰 ➣ *${p}menueconomia*\n║ 🎭 ➣ *${p}menudiversao*\n║ ℹ️ ➣ *${p}menuinfo*\n║ 👑 ➣ *${p}menudono*${base}`,
+        admin: `${topo}\n╠══ ✦ *MODERAÇÃO & SEGURANÇA* ✦ ══╣\n║ 🔗 ➣ *${p}antilink on/off*\n║ 🤬 ➣ *${p}antipalavrao on/off*\n║ 🔞 ➣ *${p}anti+18 on/off*\n║ 🚫 ➣ *${p}antisticker on/off*\n║ 📵 ➣ *${p}anticall on/off*\n║ 👋 ➣ *${p}bemvindo on/off*\n║ 🚪 ➣ *${p}despedida on/off*\n║ 🔨 ➣ *${p}ban @user*\n║ ➕ ➣ *${p}add 2449...*\n║ 👑 ➣ *${p}promover @user*\n║ 📉 ➣ *${p}rebaixar @user*\n║ ⚠️ ➣ *${p}warn @user*\n║ 🔇 ➣ *${p}mutar minutos*\n║ 🔓 ➣ *${p}abrir* / *${p}fechar*\n║ 🗑️ ➣ *${p}apagar*${base}`,
+        grupo: `${topo}\n╠══ ✦ *GESTÃO DE GRUPO* ✦ ══╣\n║ 📢 ➣ *${p}todos*\n║ 📣 ➣ *${p}marcar texto*\n║ 📨 ➣ *${p}bcgeral texto*\n║ 🧹 ➣ *${p}limpachat*\n║ 🔗 ➣ *${p}linkgp* / *${p}resetlink*\n║ 📜 ➣ *${p}regras*\n║ 📊 ➣ *${p}infogp*${base}`,
+        jogo: `${topo}\n╠══ ✦ *ARENA DE JOGOS (100 PTS)* ✦ ══╣\n║ ⚔️ ➣ *${p}matamata*\n║ ❓ ➣ *${p}quiz*\n║ ➗ ➣ *${p}matematica*\n║ 🧩 ➣ *${p}charada*\n║ 📝 ➣ *${p}up* / ▶️ *${p}comecar*\n║ 💡 ➣ *${p}resposta texto*\n║ 🔫 ➣ *${p}matar @user*\n║ ⭕ ➣ *${p}velha @amigo* / *${p}jogar 1..9*\n║ 🏆 ➣ *${p}rank* / *${p}parar*\n║ 🎲 ➣ *${p}dado* / *${p}moeda*${base}`,
+        play: `${topo}\n╠══ ✦ *MÍDIA & STICKERS* ✦ ══╣\n║ 🖼️ ➣ *${p}s* (foto/vídeo em sticker)\n║ 📸 ➣ *${p}toimg* (sticker em foto)\n║ 🔊 ➣ *${p}tts texto* (texto em voz)${base}`,
+        ferramentas: `${topo}\n╠══ ✦ *FERRAMENTAS & PESQUISA* ✦ ══╣\n║ 🤖 ➣ *${p}ia pergunta*\n║ 🌐 ➣ *${p}traduzir idioma texto*\n║ ☀️ ➣ *${p}clima cidade*\n║ 🧮 ➣ *${p}calcular conta*\n║ 📱 ➣ *${p}qr texto*${base}`,
+        economia: `${topo}\n╠══ ✦ *ECONOMIA & BANCO* ✦ ══╣\n║ 💵 ➣ *${p}saldo*\n║ 🎁 ➣ *${p}diario*\n║ 💼 ➣ *${p}trabalhar*\n║ 💸 ➣ *${p}pix @user valor*\n║ 🎰 ➣ *${p}apostar valor*${base}`,
+        diversao: `${topo}\n╠══ ✦ *DIVERSÃO & AUSÊNCIA* ✦ ══╣\n║ ✊ ➣ *${p}ppt pedra/papel/tesoura*\n║ 💤 ➣ *${p}afk motivo*${base}`,
+        info: `${topo}\n╠══ ✦ *INFORMAÇÕES DO BOT* ✦ ══╣\n║ 🏓 ➣ *${p}ping*\n║ ℹ️ ➣ *${p}infbot*${base}`,
+        dono: `${topo}\n╠══ ✦ *PAINEL DO HOSPEDEIRO & DONO* ✦ ══╣\n║ 🔒 ➣ *${p}privacidade on/off*\n║ 📋 ➣ *${p}listagrupo*\n║ ⛔ ➣ *${p}desativagp 1*\n║ ✅ ➣ *${p}ativagp 1*\n║ 📣 ➣ *${p}bcgeral texto*\n║ ✏️ ➣ *${p}setbemvindo texto*\n║ ✏️ ➣ *${p}setdespedida texto*\n║ 🖼️ ➣ *${p}setfotobot*\n║ ⚙️ ➣ *${p}setprefixo !*${base}`
     };
 }
 
