@@ -125,3 +125,6 @@ async function gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, is
         if (!s || s.fase !== 'jogando' || !s.atual) return reply('Nenhum jogo rodando! Inicie com *!matamata* ou *!quiz* -> *!up* -> *!comecar*.');
         if (!s.jogadores.has(sender)) return reply('⚠️ Você não entrou nesta partida!');
         const palpite = norm(argTexto);
+        }
+module.exports = { gerenciarJogos };
+
