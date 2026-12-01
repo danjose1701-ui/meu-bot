@@ -1,16 +1,8 @@
-const { configBot, getMenus } = require('./config');
+const { configBot, getMenus, getPrefixo, getFotoBot } = require('./config');
 const { db, salvarDB } = require('./database');
 const { executarGrupo, verificarModeracao } = require('./grupo');
-const { gerenciarJogos, checarEmojiMataMata } = require('./jogos');
-const { executarTodosMenus } = require('./extras_core');
-
-
-let executarMidia = async () => null, executarExtras = async () => null, gerenciarNovos = async () => null, gerenciarDiversao = async () => null, gerenciarSuperCmds = async () => null, checarAfk = () => {};
-try { executarMidia = require('./midia').executarMidia || executarMidia; } catch {}
-try { executarExtras = require('./extras').executarExtras || executarExtras; } catch {}
-try { gerenciarNovos = require('./novos').gerenciarNovos || gerenciarNovos; } catch {}
-try { gerenciarDiversao = require('./diversao').gerenciarDiversao || gerenciarDiversao; } catch {}
-try { const sc = require('./supercmds'); gerenciarSuperCmds = sc.gerenciarSuperCmds || gerenciarSuperCmds; checarAfk = sc.checarAfk || checarAfk; } catch {}
+const { gerenciarJogos } = require('./jogos');
+const { executarTodosMenus, checarAfk } = require('./extras_core');
 
 const donosLids = new Set();
 const cacheMeta = new Map();
@@ -26,18 +18,8 @@ async function getMetaRapida(sock, from) {
 
 function getCfg(from) {
     if (!db.grupos) db.grupos = {};
-    if (!db.grupos[from]) db.grupos[from] = { antilink: false, antipalavrao: false, anti18: false, antiflood: false, antisticker: false, bemvindo: false, despedida: false, trancarcall: false, privacidadeOn: false };
+    if (!db.grupos[from]) db.grupos[from] = { antilink: false, antipalavrao: false, anti18: false, antisticker: false, bemvindo: false, despedida: false, trancarcall: false, privacidadeOn: false };
     return db.grupos[from];
-}
-
-function obterEmojiReacao(cmd) {
-    if (cmd.startsWith('menu') || cmd === 'help') return '⚡';
-    if (['ban','add','promover','rebaixar','warn','apagar','abrir','fechar','mutar','trancarcall','anticall','bemvindo','despedida'].includes(cmd) || cmd.startsWith('anti')) return '🛡️';
-    if (['quiz','matematica','charada','adivinha','resposta','r','parar','rank','velha','jogar','ppt','dado','moeda','matamata','up','comecar','matar'].includes(cmd)) return '🎮';
-    if (['s','sticker','toimg','ia','meta','tts','wiki','traduzir','clima','calcular','qr'].includes(cmd)) return '🤖';
-    if (['saldo','diario','trabalhar','pix','apostar'].includes(cmd)) return '💰';
-    if (['privacidade','listagrupos','ativargp','desativargp','bcgeral','silenciar','bloquear'].includes(cmd)) return '👑';
-    return '✨';
 }
 
 async function responderComando(sock, msg) {
@@ -55,70 +37,66 @@ async function responderComando(sock, msg) {
         if (botLid) donosLids.add(botLid);
         if (msg.key.fromMe && senderNum) donosLids.add(senderNum);
 
-        const listaDonos = Array.isArray(configBot.donos) ? configBot.donos.map(limparId) : [];
+        const listaDonos = [...configBot.donos.map(limparId), botNum].filter(Boolean);
         const idsSender = [senderNum, senderAltNum].filter(Boolean);
         let isDono = Boolean(msg.key.fromMe) || idsSender.some(id => listaDonos.includes(id) || donosLids.has(id));
         const cfgGrupo = isGrupo ? getCfg(from) : null;
 
-        if (isGrupo && cfgGrupo.privacidadeOn && !isDono) return;
         if (isGrupo && (cfgGrupo.antilink || cfgGrupo.antipalavrao || cfgGrupo.anti18 || cfgGrupo.antisticker)) {
             if (await verificarModeracao(sock, msg, from, texto, sender, isDono)) return;
         }
-        if (isGrupo && typeof checarEmojiMataMata === 'function' && checarEmojiMataMata(sock, msg, from, sender)) return;
 
-        const p = configBot.prefixo || '!';
+        const p = getPrefixo();
         if (!texto.startsWith(p)) return;
         const partes = texto.slice(p.length).trim().split(/\s+/);
         const cmd = (partes.shift() || '').toLowerCase();
         const argTexto = partes.join(' ').trim();
         if (!cmd) return;
 
-        sock.sendMessage(from, { react: { text: obterEmojiReacao(cmd), key: msg.key } }).catch(() => {});
         const ctx = m.extendedTextMessage?.contextInfo, mentionedJid = ctx?.mentionedJid || [];
+        let isAdmin = false, isBotAdmin = true;
 
-        let isAdmin = false, isBotAdmin = false;
         if (isGrupo) {
-            if (db.gruposDesativados?.includes(from) && !isDono && cmd !== 'ativargp') return;
             try {
                 const meta = await getMetaRapida(sock, from);
                 const partUser = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && idsSender.includes(x)));
                 if (partUser) { isAdmin = (partUser.admin === 'admin' || partUser.admin === 'superadmin'); if (listaDonos.includes(limparId(partUser.phoneNumber || partUser.id))) isDono = true; }
                 const idsBot = [botNum, botLid, ...listaDonos].filter(Boolean);
                 const partBot = meta.participants.find(u => [limparId(u.id), limparId(u.lid), limparId(u.phoneNumber)].some(x => x && idsBot.includes(x)));
-                isBotAdmin = Boolean(partBot && (partBot.admin === 'admin' || partBot.admin === 'superadmin'));
+                if (partBot) isBotAdmin = (partBot.admin === 'admin' || partBot.admin === 'superadmin');
             } catch {}
-            if (!isBotAdmin && !isDono) return;
+
+            if (db.gruposDesativados?.includes(from) && !isDono) return;
+            if (cfgGrupo.privacidadeOn && !isDono && !isAdmin) return;
         }
+
+        sock.sendMessage(from, { react: { text: '⚡', key: msg.key } }).catch(() => {});
 
         if (cmd === 'privacidade') {
-            if (!isDono) return reply('👑 Apenas o *Dono* pode alterar a privacidade.');
+            if (!isDono) return reply('👑 Apenas o *Dono ou Hospedeiro* pode alterar a privacidade.');
             const modo = (partes.at(0) || '').toLowerCase();
             if (!['on','off'].includes(modo)) return reply(`Use: *${p}privacidade on* ou *${p}privacidade off*`);
-            if (isGrupo) { cfgGrupo.privacidadeOn = (modo === 'on'); salvarDB(); return reply(modo === 'on' ? '🔒 *PRIVACIDADE ON:* Apenas o Dono usa o bot.' : '🔓 *PRIVACIDADE OFF:* Membros liberados.'); }
+            if (isGrupo) { cfgGrupo.privacidadeOn = (modo === 'on'); salvarDB(); return reply(modo === 'on' ? '🔒 *PRIVACIDADE LIGADA:* Apenas Dono, Hospedeiro e Admins usam o bot.' : '🔓 *PRIVACIDADE DESLIGADA:* Membros podem abrir menus públicos.'); }
             return reply('Use dentro de um grupo.');
-            if (await executarTodosMenus(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
-
         }
 
-        const cmdsAdminOnly = ['ban','add','promover','rebaixar','warn','apagar','abrir','fechar','mutar','trancarcall','anticall','bemvindo','despedida','setbemvindo','setdespedida','marcar','tagall','todos','bc','linkgp','resetlink','limpargrupo','limparchat','limpatela','limpar'];
-        if ((cmd.startsWith('anti') || cmdsAdminOnly.includes(cmd)) && !isAdmin && !isDono) return reply('🛡️ *ACESSO NEGADO!* Apenas Admins ou Dono.');
+        const cmdsAdminOnly = ['ban','kick','add','promover','rebaixar','warn','advertir','apagar','abrir','fechar','mutar','trancarcall','anticall','bemvindo','despedida','marcar','tagall','todos','linkgp','resetlink','limpachat','limpargrupo','limparchat','limpatela'];
+        if ((cmd.startsWith('anti') || cmdsAdminOnly.includes(cmd)) && !isAdmin && !isDono) return reply('🛡️ *ACESSO NEGADO!* Exclusivo para *Admins, Hospedeiro ou Dono*.');
 
         const menus = getMenus();
-        const mapaMenus = { menu: menus.principal, help: menus.principal, menuadmin: menus.admin, menugrupo: menus.grupo, menujogo: menus.jogo, menuplay: menus.play, menuferramentas: menus.ferramentas, menueconomia: menus.economia, menudiversao: menus.diversao, menuinfo: menus.info, menudono: menus.dono };
+        const mapaMenus = { menu: menus.principal, help: menus.principal, menuadmin: menus.admin, menugrupo: menus.grupo, menugp: menus.grupo, menujogo: menus.jogo, menuplay: menus.play, menuferramentas: menus.ferramentas, menuferramental: menus.ferramentas, menueconomia: menus.economia, menudiversao: menus.diversao, menuinfo: menus.info, menudono: menus.dono };
         if (mapaMenus[cmd]) {
-            if (cmd === 'menudono' && !isDono) return reply('👑 Apenas Dono.');
-            if (cmd === 'menuadmin' && !isAdmin && !isDono) return reply('🛡️ Apenas Admins.');
-            try { return await sock.sendMessage(from, { image: { url: configBot.fotoMenu }, caption: mapaMenus[cmd] }, msg.key.fromMe ? {} : { quoted: msg }); }
+            if (cmd === 'menudono' && !isDono) return reply('👑 *ACESSO NEGADO!* Menu exclusivo do *Dono ou Hospedeiro*.');
+            if (cmd === 'menuadmin' && !isAdmin && !isDono) return reply('🛡️ *ACESSO NEGADO!* Apenas *Admins, Hospedeiro ou Dono* podem abrir o Menu Admin.');
+            const imgOpt = db.fotoBotBase64 ? Buffer.from(db.fotoBotBase64, 'base64') : { url: getFotoBot() };
+            try { return await sock.sendMessage(from, { image: imgOpt, caption: mapaMenus[cmd] }, msg.key.fromMe ? {} : { quoted: msg }); }
             catch { return reply(mapaMenus[cmd]); }
         }
 
+        if (isGrupo && cmd !== 'afk') checarAfk(sock, msg, from, sender, mentionedJid, ctx);
         if (await gerenciarJogos(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, reply) !== null) return;
         if (isGrupo && await executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isBotAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
-        if (await gerenciarSuperCmds(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
-        if (await executarMidia(sock, msg, from, cmd, partes, argTexto, reply) !== null) return;
-        if (await executarExtras(sock, msg, from, cmd, partes, argTexto, sender, isDono, reply) !== null) return;
-        if (await gerenciarNovos(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
-        if (await gerenciarDiversao(sock, msg, from, cmd, partes, argTexto, sender, mentionedJid, ctx, reply) !== null) return;
+        if (await executarTodosMenus(sock, msg, from, cmd, partes, argTexto, sender, isAdmin, isDono, mentionedJid, ctx, reply) !== null) return;
     } catch (e) { console.error('Erro comando:', e); }
 }
 
