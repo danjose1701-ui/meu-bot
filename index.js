@@ -1,35 +1,34 @@
-const express = require('express');
+const http = require('http');
 const QRCode = require('qrcode');
 const pino = require('pino');
 const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 const { useRedisAuthState, limparSessaoRedis } = require('./redisAuth');
 const { responderComando, getCfg } = require('./comandos');
-const { db, carregarDB } = require('./database');
+const { carregarDB } = require('./database');
 
-const app = express();
 const PORT = process.env.PORT || 3000;
-
 let qrAtual = null;
 let statusBot = 'Iniciando sistema...';
-let sockGlobal = null;
 
-app.get('/', async (req, res) => {
+http.createServer(async (req, res) => {
+    if (req.url === '/ping') {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        return res.end('OK');
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     if (qrAtual) {
         const qrImg = await QRCode.toDataURL(qrAtual);
-        return res.send(`<html><head><meta http-equiv="refresh" content="15"><title>Conectar Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code no WhatsApp</h2><img src="${qrImg}" style="width:280px;border-radius:12px;background:#fff;padding:10px"/><p>${statusBot}</p></body></html>`);
+        return res.end(`<html><head><meta http-equiv="refresh" content="15"><title>Conectar Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#fff;padding:30px"><h2>Escaneie o QR Code no WhatsApp</h2><img src="${qrImg}" style="width:280px;border-radius:12px;background:#fff;padding:10px"/><p>${statusBot}</p></body></html>`);
     }
-    res.send(`<html><head><meta http-equiv="refresh" content="10"><title>Status Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
-});
-
-app.get('/ping', (req, res) => res.send('OK'));
-app.listen(PORT, () => console.log(`Servidor HTTP rodando na porta ${PORT}`));
+    return res.end(`<html><head><meta http-equiv="refresh" content="10"><title>Status Bot</title></head><body style="font-family:sans-serif;text-align:center;background:#111;color:#0f0;padding:40px"><h2>${statusBot}</h2></body></html>`);
+}).listen(PORT, () => console.log(`Servidor HTTP na porta ${PORT}`));
 
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
 
 async function iniciarBot() {
     await carregarDB();
     const { state, saveCreds } = await useRedisAuthState();
-    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1027934701] }));
+    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: }));
 
     const sock = makeWASocket({
         version,
@@ -40,7 +39,6 @@ async function iniciarBot() {
         markOnlineOnConnect: false
     });
 
-    sockGlobal = sock;
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (update) => {
