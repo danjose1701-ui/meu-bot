@@ -1,6 +1,6 @@
 const { db, salvarDB } = require('./database');
 const limparId = (j) => String(j || '').split('@').at(0).split(':').at(0).replace(/\D/g, '');
-const palavroes = ['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11','p12','p13','p14','p15','p16','p17','p18','p19','p20','p21','p22','p23','p24','p25','p26','p27','p28','p29','p30'];
+const palavroes = ['caralho','krl','cona','puta','puto','fdp','foda','fodas'fodasse','foder','fuder','arrombado','buceta','xoxota','pissa','pipito','bicha','paneleiro','vagabunda','vagabundo','desgracado','merda','bosta','cuzao','vsf','tnc','pqp','cabrao','fuck','bitch','shit'];
 const links = ['http://','https://','www.','://whatsapp.com','wa.me/','t.me/','youtu.be/','youtube.com','instagram.com','tiktok.com','facebook.com','.com','.net','.org','.ao','.br','.xyz','.io'];
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').split('').filter(c => c.charCodeAt(0) < 768 || c.charCodeAt(0) > 879).join('');
 
