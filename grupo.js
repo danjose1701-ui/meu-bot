@@ -95,3 +95,6 @@ async function executarGrupo(sock, msg, from, cmd, partes, argTexto, sender, isA
     if (cmd === 'todos') { const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id); return sock.sendMessage(from, { text: `📢 *CHAMADA:*\n\n${ids.map(j => `➣ @${limparId(j)}`).join('\n')}`, mentions: ids }); }
     if (cmd === 'marcar') { if (!argTexto) return reply('Ex: *!marcar Aviso!*'); const m = await sock.groupMetadata(from), ids = m.participants.map(u => u.id); return sock.sendMessage(from, { text: argTexto, mentions: ids }); }
     if (['limpachat','limpargrupo','limparchat','limpatela'].includes(cmd)) return sock.sendMessage(from, { text: '.\n'.repeat(65) + '🧹 *Tela limpa!*' });
+    return null;
+}
+module.exports = { executarGrupo, verificarModeracao, enviarCartao };
