@@ -42,7 +42,7 @@ async function responderComando(sock, msg) {
         const cfgGrupo = isGrupo ? getCfg(from) : null;
 
         if (isGrupo && (cfgGrupo.antilink || cfgGrupo.antipalavrao || cfgGrupo.anti18 || cfgGrupo.antisticker)) {
-            if (await verificarModeracao(sock, msg, from, texto, sender, isDono)) return;
+          if (isGrupo && await verificarModeracao(sock, msg, from, texto, sender, isDono)) return;
         }
 
         const p = getPrefixo();
@@ -79,7 +79,7 @@ async function responderComando(sock, msg) {
             return reply('Use dentro de um grupo.');
         }
 
-        const cmdsAdminOnly = ['ban','kick','add','promover','rebaixar','warn','advertir','apagar','abrir','fechar','mutar','trancarcall','anticall','bemvindo','despedida','marcar','tagall','todos','linkgp','resetlink','limpachat','limpargrupo','limparchat','limpatela'];
+       const cmdsAdminOnly = ['ban','kick','add','promover','rebaixar','warn','advertir','silenciar','dessilenciar','apagar','abrir','fechar','mutar','trancarcall','anticall','bemvindo','despedida','marcar','tagall','todos','linkgp','resetlink','limpachat','limpargrupo','limparchat','limpatela'];
         if ((cmd.startsWith('anti') || cmdsAdminOnly.includes(cmd)) && !isAdmin && !isDono) return reply('🛡️ *ACESSO NEGADO!* Exclusivo para *Admins, Hospedeiro ou Dono*.');
 
         const menus = getMenus();
