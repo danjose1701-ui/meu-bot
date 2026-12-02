@@ -45,6 +45,7 @@ async function verificarModeracao(sock, msg, from, texto, sender, isDono) {
         const s = sender || msg.key.participant || '', alt = msg.key.participantAlt || '';
         const part = await getPart(sock, from, s, alt);
         if (part && (part.admin === 'admin' || part.admin === 'superadmin')) return false;
+        if (db.silenciados?.includes(`${from}_${limparId(part?.id || s)}`)) { try { await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: false, id: msg.key.id, participant: msg.key.participant || s } }); } catch {} return true; }
         const m = msg.message?.ephemeralMessage?.message || msg.message || {};
 
         if (cfg.antisticker && (m.stickerMessage || msg.message?.stickerMessage)) {
