@@ -39,7 +39,7 @@ async function iniciarBot() {
 
     sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
         if (qr) { qrAtual = qr; statusBot = 'Aguardando leitura do QR Code...'; }
-        if (connection === 'open') { qrAtual = null; statusBot = '✅ Bot utilizado Online 24/7!'; console.log('✅ Bot conectado!'); }
+       if (connection === 'open') { qrAtual = null; statusBot = '✅ Bot utilizado Online 24/7! (Nuvem ligada)'; console.log('✅ Bot conectado!'); }
         if (connection === 'close') {
             const code = lastDisconnect?.error?.output?.statusCode;
             if ((code === DisconnectReason.loggedOut || code === 401 || code === 405) && state.creds?.registered) {
